@@ -1,0 +1,52 @@
+# RA4 sicaklik refleksi - parametreler (Soru 1)
+# Birimler: metre, saniye (simulasyon saati), Celsius.
+
+virtual_thermo_sensor:
+  ros__parameters:
+    detection_range: 0.12   # algilama mesafesi: bunun disinda olcum gecersiz (NaN)
+    decay_length: 0.06      # lambda: w(d) = exp(-d / lambda)
+    noise_std: 1.0          # Gauss gurultusu sigma (C)
+    rate_hz: 20.0           # yayin frekansi
+
+thermal_reflex:
+  ros__parameters:
+    # Uc efektorun nesne ustune mesafeleri
+    approach_height: 0.16   # yaklasma (menzil disi -> yolculukta olcum gecersiz)
+    probe_height: 0.02      # olcum yuksekligi
+    touch_height: 0.014     # ilik nesneyi tutma yuksekligi
+    retreat_height: 0.25    # refleks sonrasi yukseklik
+    retreat_back: 0.12      # refleksle tabana dogru yatay cekilme
+    probe_descent_time: 5.0 # yaklasmadan olcum yuksekligine inis suresi
+
+    # Karar esikleri (hissedilen sicaklik, insan agri esiklerine yakin)
+    hot_on: 45.0
+    hot_off: 42.0
+    cold_on: 15.0
+    cold_off: 18.0
+    confirm_count: 4        # esik art arda kac olcumde asilmali (20 Hz -> 0.2 s)
+    settle_samples: 20      # ilik karari icin olcum yuksekliginde toplanacak olcum
+
+    # Kalman filtresi (olcum varyansi = noise_std^2 ile tutarli olmali)
+    kalman_process_var: 0.5
+    kalman_measurement_var: 1.0
+
+    # Zaman asimlari
+    invalid_timeout: 3.0    # olcum yuksekliginde bu sure gecerli olcum yoksa -> NO_READING
+    settle_timeout: 10.0
+    start_delay: 3.0
+
+    # Hareket
+    move_speed: 0.6
+    min_move_time: 2.0
+    reflex_time_hot: 0.6    # sicak refleksi: cok hizli
+    hot_hold_time: 1.0
+    reflex_time_cold: 1.4   # soguk: daha yavas + titreme
+    shiver_amplitude: 0.25
+    shiver_count: 3
+    shiver_period: 0.5
+    touch_time: 1.5         # ilik: in, tut, kalk
+    hold_time: 2.0
+
+thermal_eval:
+  ros__parameters:
+    output_dir: "~/ra4_results/thermal"

@@ -1,0 +1,13 @@
+# RA4 sicaklik senaryosu - varsayilan (sabit) yerlesim
+# Konumlar dunya (= base_link) cercevesinde, metre. Sicakliklar Celsius.
+# label: degerlendirme icin gercek sinif. Karar node'u bu alani ve sicakligi OKUMAZ;
+# yalnizca nesnelerin konumlarini kullanir.
+name: scene_default
+ambient_temperature: 22.0
+objects:
+  - {name: obj_1, x: 0.42,  y: 0.00,  radius: 0.035, height: 0.08, temperature: 82.0, label: hot}
+  - {name: obj_2, x: 0.26,  y: 0.34,  radius: 0.035, height: 0.08, temperature: 31.0, label: warm}
+  - {name: obj_3, x: -0.12, y: 0.44,  radius: 0.035, height: 0.08, temperature: -8.0, label: cold}
+  - {name: obj_4, x: -0.40, y: 0.14,  radius: 0.035, height: 0.08, temperature: 74.0, label: hot}
+  - {name: obj_5, x: -0.30, y: -0.30, radius: 0.035, height: 0.08, temperature: 34.0, label: warm}
+  - {name: obj_6, x: 0.20,  y: -0.38, radius: 0.035, height: 0.08, temperature: -3.0, label: cold}

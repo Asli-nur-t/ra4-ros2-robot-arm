@@ -1,0 +1,100 @@
+"""Sanal sicaklik sensoru: uc efektor ile nesneler arasindaki mesafeden sicaklik uretir.
+
+Abone   : /joint_states  -> duz kinematikle uc efektor (tool0) konumu
+Yayinlar: /ra4/ee_temperature        sensor_msgs/Temperature  (C, gurultulu)
+          /ra4/ee_temperature/valid  std_msgs/Bool            (algilama alaninda nesne var mi)
+
+Algilama alaninda (detection_range) nesne yoksa olcum gecersizdir:
+temperature = NaN ve valid = false yayinlanir.
+
+Sensor modeli ve gurultu: ra4_thermal/thermal_core.py basindaki aciklamaya bakiniz.
+
+Kullanim (genelde thermal_demo.launch.py baslatir):
+  ros2 run ra4_thermal virtual_thermo_sensor --ros-args -p scene_file:=<yaml>
+"""
+from __future__ import annotations
+
+import math
+import random
+
+import numpy as np
+import rclpy
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import JointState, Temperature
+from std_msgs.msg import Bool
+
+from ra4_control.kinematics import JOINT_NAMES, ee_position, load_geometry
+from ra4_thermal.thermal_core import SensorModel, load_scene
+
+
+class VirtualThermoSensor(Node):
+
+    def __init__(self):
+        super().__init__('virtual_thermo_sensor', parameter_overrides=[
+            Parameter('use_sim_time', Parameter.Type.BOOL, True)])
+        scene_file = str(self.declare_parameter('scene_file', '').value)
+        if not scene_file:
+            raise ValueError('scene_file parametresi gerekli')
+        self.scene = load_scene(scene_file)
+        self.model = SensorModel(
+            detection_range=float(self.declare_parameter('detection_range', 0.12).value),
+            decay_length=float(self.declare_parameter('decay_length', 0.06).value),
+            noise_std=float(self.declare_parameter('noise_std', 1.0).value))
+        rate = float(self.declare_parameter('rate_hz', 20.0).value)
+        if not 1.0 <= rate <= 200.0:
+            raise ValueError('rate_hz 1..200 olmali')
+        seed = int(self.declare_parameter('seed', -1).value)
+        self.rng = random.Random(None if seed < 0 else seed)
+        self.frame_id = str(self.declare_parameter('frame_id', 'thermo_sensor_link').value)
+
+        self.geom = load_geometry()
+        self.q: np.ndarray | None = None
+        self.create_subscription(JointState, '/joint_states', self._on_js, qos_profile_sensor_data)
+        self.pub_t = self.create_publisher(Temperature, '/ra4/ee_temperature', 10)
+        self.pub_valid = self.create_publisher(Bool, '/ra4/ee_temperature/valid', 10)
+        self.create_timer(1.0 / rate, self._tick)
+        self.get_logger().info(
+            f"Sanal sicaklik sensoru hazir: senaryo='{self.scene.name}', "
+            f'{len(self.scene.objects)} nesne, menzil={self.model.detection_range:.2f} m, '
+            f'lambda={self.model.decay_length:.3f} m, sigma={self.model.noise_std:.2f} C')
+
+    def _on_js(self, msg: JointState):
+        index = {n: i for i, n in enumerate(msg.name)}
+        if all(n in index for n in JOINT_NAMES) and len(msg.position) >= len(msg.name):
+            self.q = np.array([msg.position[index[n]] for n in JOINT_NAMES])
+
+    def _tick(self):
+        if self.q is None:
+            return
+        p = ee_position(self.q, self.geom)
+        value = self.model.measure(p, self.scene.objects, self.scene.ambient, self.rng)
+        msg = Temperature()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = self.frame_id
+        if value is None:
+            msg.temperature = math.nan
+            msg.variance = 0.0            # 0 = bilinmiyor (gecersiz olcum)
+        else:
+            msg.temperature = float(value)
+            msg.variance = float(self.model.noise_std ** 2)
+        self.pub_t.publish(msg)
+        self.pub_valid.publish(Bool(data=value is not None))
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = VirtualThermoSensor()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

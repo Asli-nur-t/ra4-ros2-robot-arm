@@ -1,0 +1,126 @@
+"""Soru 1: RA4 + sanal sicaklik sensoru + karar mekanizmasi + degerlendirici.
+
+Baslatilanlar:
+  1. RA4 simulasyonu (ra4_bringup/sim.launch.py)
+  2. Senaryodaki nesneler (hepsi ayni gri renkte: sicaklik gozle anlasilmaz)
+  3. virtual_thermo_sensor, thermal_reflex, thermal_eval node'lari
+  4. (varsayilan) RViz: nesneler karar sonucuna gore renklenir
+
+Kullanim:
+  ros2 launch ra4_thermal thermal_demo.launch.py                    # sabit senaryo
+  ros2 launch ra4_thermal thermal_demo.launch.py seed:=3            # rastgele yerlesim (tekrarlanabilir)
+  ros2 launch ra4_thermal thermal_demo.launch.py scene_file:=/yol/senaryo.yaml
+  ros2 launch ra4_thermal thermal_demo.launch.py seed:=3 auto_exit:=true   # bitince kapanir
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (DeclareLaunchArgument, EmitEvent, IncludeLaunchDescription, LogInfo,
+                            OpaqueFunction, RegisterEventHandler)
+from launch.event_handlers import OnProcessExit
+from launch.events import Shutdown
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+OBJECT_SDF = (
+    "<?xml version='1.0'?><sdf version='1.10'><model name='{name}'><static>true</static>"
+    "<link name='link'><visual name='visual'><geometry><cylinder><radius>{r}</radius>"
+    "<length>{h}</length></cylinder></geometry><material><ambient>0.42 0.42 0.45 1</ambient>"
+    "<diffuse>0.52 0.52 0.55 1</diffuse></material></visual><collision name='collision'>"
+    "<geometry><cylinder><radius>{r}</radius><length>{h}</length></cylinder></geometry>"
+    "</collision></link></model></sdf>")
+
+
+def _truthy(text: str) -> bool:
+    return text.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _resolve_scene(context, share: str) -> str:
+    from ra4_thermal.thermal_core import (ThermalObject, generate_scene, plan_joint_targets,
+                                          save_scene)
+    scene_file = LaunchConfiguration('scene_file').perform(context).strip()
+    if scene_file:
+        return os.path.realpath(os.path.expanduser(scene_file))
+    seed = int(LaunchConfiguration('seed').perform(context))
+    if seed <= 0:
+        return os.path.join(share, 'config', 'scene_default.yaml')
+    if seed > 1_000_000:
+        raise ValueError('seed 1..1000000 olmali')
+    from ra4_control.kinematics import load_geometry
+    geom = load_geometry()
+
+    def reachable(x, y):
+        try:
+            plan_joint_targets(ThermalObject('t', x, y, 0.035, 0.08, 0.0, 'warm'), geom)
+            return True
+        except ValueError:
+            return False
+    out_dir = os.path.expanduser('~/ra4_results/thermal/scenes')
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, f'scene_seed{seed}.yaml')
+    save_scene(generate_scene(seed, reachable=reachable), path)
+    return path
+
+
+def _setup(context):
+    from ra4_thermal.thermal_core import load_scene
+    share = get_package_share_directory('ra4_thermal')
+    params_file = LaunchConfiguration('params_file').perform(context).strip() or \
+        os.path.join(share, 'config', 'thermal_params.yaml')
+    seed = int(LaunchConfiguration('seed').perform(context))
+    auto_exit = _truthy(LaunchConfiguration('auto_exit').perform(context))
+    scene_file = _resolve_scene(context, share)
+    scene = load_scene(scene_file)
+
+    actions = [LogInfo(msg=f'[ra4_thermal] Senaryo: {scene_file} ({len(scene.objects)} nesne)')]
+    for o in scene.objects:
+        sdf = OBJECT_SDF.format(name=o.name, r=o.radius, h=o.height)
+        actions.append(Node(
+            package='ros_gz_sim', executable='create', name=f'spawn_{o.name}',
+            arguments=['-name', o.name, '-string', sdf, '-x', f'{o.x:.4f}', '-y', f'{o.y:.4f}',
+                       '-z', f'{o.height / 2:.4f}'],
+            output='screen'))
+
+    sensor = Node(package='ra4_thermal', executable='virtual_thermo_sensor',
+                  parameters=[params_file, {'scene_file': scene_file,
+                                            'seed': seed if seed > 0 else -1}],
+                  output='screen')
+    reflex = Node(package='ra4_thermal', executable='thermal_reflex',
+                  parameters=[params_file, {'scene_file': scene_file}], output='screen')
+    evaluator = Node(package='ra4_thermal', executable='thermal_eval',
+                     parameters=[params_file, {'scene_file': scene_file,
+                                               'exit_on_done': auto_exit}],
+                     output='screen')
+    actions += [sensor, reflex, evaluator]
+
+    if _truthy(LaunchConfiguration('rviz').perform(context)):
+        actions.append(Node(package='rviz2', executable='rviz2',
+                            arguments=['-d', os.path.join(share, 'rviz', 'thermal.rviz')],
+                            parameters=[{'use_sim_time': True}], output='screen'))
+    if auto_exit:
+        actions.append(RegisterEventHandler(OnProcessExit(
+            target_action=evaluator,
+            on_exit=[EmitEvent(event=Shutdown(reason='deney tamamlandi'))])))
+    return actions
+
+
+def generate_launch_description():
+    bringup_share = get_package_share_directory('ra4_bringup')
+    sim = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(bringup_share, 'launch', 'sim.launch.py')),
+        launch_arguments={'rviz': 'false'}.items())
+    return LaunchDescription([
+        DeclareLaunchArgument('seed', default_value='0',
+                              description='0: sabit senaryo; >0: bu seed ile rastgele yerlesim'),
+        DeclareLaunchArgument('scene_file', default_value='',
+                              description='Senaryo YAML yolu (verilirse seed yok sayilir)'),
+        DeclareLaunchArgument('params_file', default_value='',
+                              description='Parametre YAML (varsayilan: config/thermal_params.yaml)'),
+        DeclareLaunchArgument('rviz', default_value='true', description='RViz ac'),
+        DeclareLaunchArgument('auto_exit', default_value='false',
+                              description='Degerlendirme bitince her seyi kapat'),
+        sim,
+        OpaqueFunction(function=_setup),
+    ])
