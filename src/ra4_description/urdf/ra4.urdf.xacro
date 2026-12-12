@@ -43,10 +43,11 @@
   <!-- Tutucu (final projesi) -->
   <xacro:property name="gr" value="${g['gripper']}"/>
   <xacro:property name="palm_l" value="${gr['palm_length']}"/>
-  <xacro:property name="finger_l" value="${gr['finger_length']}"/>
-  <xacro:property name="finger_t" value="${gr['finger_thickness']}"/>
-  <xacro:property name="finger_w" value="${gr['finger_width']}"/>
-  <xacro:property name="half_gap" value="${gr['open_half_gap']}"/>
+  <xacro:property name="jaw_t" value="${gr['jaw_thickness']}"/>
+  <xacro:property name="jaw_w" value="${gr['jaw_width']}"/>
+  <xacro:property name="piv_y" value="${gr['pivot_half_gap']}"/>
+  <xacro:property name="piv_z" value="${palm_l + gr['pivot_drop']}"/>
+  <xacro:property name="knuckle_r" value="${gr['knuckle_radius']}"/>
 
   <!-- ===================== Malzemeler (RViz + Gazebo) ===================== -->
   <material name="base_dark"><color rgba="0.18 0.20 0.23 1.0"/></material>
@@ -58,6 +59,8 @@
   <material name="camera_black"><color rgba="0.05 0.05 0.05 1.0"/></material>
   <material name="sensor_yellow"><color rgba="0.95 0.78 0.10 1.0"/></material>
   <material name="gripper_gray"><color rgba="0.25 0.27 0.30 1.0"/></material>
+  <material name="jaw_steel"><color rgba="0.55 0.58 0.62 1.0"/></material>
+  <material name="pad_rubber"><color rgba="0.08 0.08 0.08 1.0"/></material>
 
   <!-- ===================== Atalet makrolari ===================== -->
   <!-- Ekseni z olan dolu silindir; kutle merkezi z=cz -->
@@ -196,16 +199,28 @@
     <xacro:tiny_inertial/>
   </link>
 
-  <!-- ===================== Tutucu (final projesi) ===================== -->
-  <!-- Avuc tool0'a sabittir ve arac ekseni (+z) boyunca palm_l kadar uzanir. Iki parmak
-       prizmatik eklemlerle iceri kapanir (0 = tam acik). Parmaklarda ve avucta carpisma
-       geometrisi yoktur: nesne tutuldugunda simulasyonda tutucuya baglanip tasinir
-       (ra4_thermal/object_carrier); boylece surtunme kaynakli kaymalar demoyu bozmaz. -->
+  <!-- ===================== Kiskac (final projesi) ===================== -->
+  <!-- Avuc tool0'a sabittir ve arac ekseni (+z) boyunca palm_l kadar uzanir. Avucun iki
+       kenarinda mafsal (knuckle) vardir; her cene kendi mafsali etrafinda doner ve iceri
+       kapanir (0 = tam acik, pozitif = kapanma). Cene: mafsal -> dirsek -> uc -> iceri kivrik
+       tirnak + lastik ped; noktalar geometry.yaml'dan gelir (thermal_core.Gripper ayni
+       sayilarla kapanma acisini hesaplar). Cenelerde ve avucta carpisma geometrisi yoktur:
+       nesne tutuldugunda simulasyonda kiskaca baglanip tasinir (ra4_thermal/object_carrier);
+       boylece surtunme kaynakli kaymalar demoyu bozmaz. -->
   <joint name="gripper_joint" type="fixed">
     <parent link="tool0"/>
     <child link="gripper_palm_link"/>
     <origin xyz="0 0 0" rpy="0 0 0"/>
   </joint>
+
+  <!-- mafsal yataklari: avuctan mafsal eksenine inen iki kulak -->
+  <xacro:macro name="knuckle_mount" params="sign">
+    <visual>
+      <origin xyz="0 ${sign*piv_y} ${(palm_l + piv_z)/2}" rpy="0 0 0"/>
+      <geometry><box size="${jaw_w + 0.008} ${2*knuckle_r} ${piv_z - palm_l + 0.002}"/></geometry>
+      <material name="gripper_gray"/>
+    </visual>
+  </xacro:macro>
 
   <link name="gripper_palm_link">
     <visual>
@@ -213,33 +228,71 @@
       <geometry><box size="${gr['palm_depth']} ${gr['palm_width']} ${palm_l}"/></geometry>
       <material name="gripper_gray"/>
     </visual>
+    <xacro:knuckle_mount sign="1"/>
+    <xacro:knuckle_mount sign="-1"/>
     <xacro:box_inertial m="${gr['palm_mass']}" x="${gr['palm_depth']}" y="${gr['palm_width']}"
                         z="${palm_l}" cz="${palm_l/2}"/>
   </link>
 
-  <xacro:macro name="finger" params="side sign">
-    <joint name="finger_${side}_joint" type="prismatic">
+  <!-- Cenenin bir parcasi: P -> Q dogrultusunda kutu (cene cercevesinde, sol cene icin;
+       s = -1 sag cene aynasi). -->
+  <xacro:macro name="jaw_segment" params="s py pz qy qz t w material">
+    <visual>
+      <origin xyz="0 ${s*(py + qy)/2} ${(pz + qz)/2}"
+              rpy="${s*atan2(-(qy - py), qz - pz)} 0 0"/>
+      <geometry><box size="${w} ${t} ${sqrt((qy - py)**2 + (qz - pz)**2)}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="jaw_round" params="s y z r w">
+    <visual>
+      <origin xyz="0 ${s*y} ${z}" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="${r}" length="${w}"/></geometry>
+      <material name="jaw_steel"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="jaw" params="side s">
+    <xacro:property name="E" value="${gr['jaw_elbow']}"/>
+    <xacro:property name="T" value="${gr['jaw_tip']}"/>
+    <xacro:property name="H" value="${gr['jaw_hook']}"/>
+    <xacro:property name="hl" value="${sqrt((H[0] - T[0])**2 + (H[1] - T[1])**2)}"/>
+    <xacro:property name="pad" value="${gr['pad_thickness']}"/>
+    <joint name="finger_${side}_joint" type="revolute">
       <parent link="gripper_palm_link"/>
       <child link="finger_${side}_link"/>
-      <origin xyz="0 ${sign*half_gap} ${palm_l}" rpy="0 0 0"/>
-      <axis xyz="0 ${-sign} 0"/>
-      <limit lower="0.0" upper="${gr['finger_travel']}" effort="20.0" velocity="0.2"/>
-      <dynamics damping="1.0" friction="0.0"/>
+      <origin xyz="0 ${s*piv_y} ${piv_z}" rpy="0 0 0"/>
+      <axis xyz="${s} 0 0"/>
+      <limit lower="0.0" upper="${gr['jaw_travel']}" effort="5.0" velocity="2.0"/>
+      <dynamics damping="0.05" friction="0.0"/>
     </joint>
     <link name="finger_${side}_link">
       <visual>
-        <origin xyz="0 0 ${finger_l/2}" rpy="0 0 0"/>
-        <geometry><box size="${finger_w} ${finger_t} ${finger_l}"/></geometry>
+        <origin xyz="0 0 0" rpy="0 ${pi/2} 0"/>
+        <geometry><cylinder radius="${knuckle_r}" length="${jaw_w + 0.012}"/></geometry>
         <material name="gripper_gray"/>
       </visual>
-      <xacro:box_inertial m="${gr['finger_mass']}" x="${finger_w}" y="${finger_t}"
-                          z="${finger_l}" cz="${finger_l/2}"/>
+      <xacro:jaw_segment s="${s}" py="0" pz="0" qy="${E[0]}" qz="${E[1]}" t="${jaw_t}" w="${jaw_w}"
+                         material="jaw_steel"/>
+      <xacro:jaw_round s="${s}" y="${E[0]}" z="${E[1]}" r="${jaw_t/2}" w="${jaw_w}"/>
+      <xacro:jaw_segment s="${s}" py="${E[0]}" pz="${E[1]}" qy="${T[0]}" qz="${T[1]}" t="${jaw_t}"
+                         w="${jaw_w}" material="jaw_steel"/>
+      <xacro:jaw_round s="${s}" y="${T[0]}" z="${T[1]}" r="${jaw_t/2}" w="${jaw_w}"/>
+      <xacro:jaw_segment s="${s}" py="${T[0]}" pz="${T[1]}" qy="${H[0]}" qz="${H[1]}" t="${jaw_t}"
+                         w="${jaw_w}" material="jaw_steel"/>
+      <!-- lastik ped: tirnagin ucunda, ayni dogrultuda pad kalinliginda -->
+      <xacro:jaw_segment s="${s}" py="${H[0]}" pz="${H[1]}"
+                         qy="${H[0] + (H[0] - T[0])/hl*pad}" qz="${H[1] + (H[1] - T[1])/hl*pad}"
+                         t="${jaw_t*1.1}" w="${jaw_w*0.9}" material="pad_rubber"/>
+      <xacro:box_inertial m="${gr['finger_mass']}" x="${jaw_w}" y="${jaw_t}" z="${T[1]}"
+                          cz="${T[1]/2}"/>
     </link>
   </xacro:macro>
-  <xacro:finger side="left" sign="1"/>
-  <xacro:finger side="right" sign="-1"/>
+  <xacro:jaw side="left" s="1"/>
+  <xacro:jaw side="right" s="-1"/>
 
-  <!-- Sicaklik sensoru (final projesi): avucun ic yuzunde, parmaklarin arasinda.
+  <!-- Sicaklik sensoru (final projesi): avucun ic yuzunde, cenelerin arasinda.
        Sanal sensor node'u (ra4_thermal/virtual_thermo_sensor) olcumu bu frame ile yayinlar;
        olcum noktasi tool0 + palm_l (arac ekseni boyunca). -->
   <joint name="thermo_sensor_joint" type="fixed">
@@ -295,7 +348,7 @@
     <joint name="${name}">
       <command_interface name="position">
         <param name="min">0.0</param>
-        <param name="max">${gr['finger_travel']}</param>
+        <param name="max">${gr['jaw_travel']}</param>
       </command_interface>
       <state_interface name="position">
         <param name="initial_value">0.0</param>

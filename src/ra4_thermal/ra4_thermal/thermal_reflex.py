@@ -241,8 +241,8 @@ class ThermalReflex(Node):
         on_done(ok)
 
     def _set_gripper(self, s: float) -> bool:
-        """Parmak kapanma komutu (m). Komut degistiyse True (beklemek gerekir)."""
-        s = min(max(float(s), 0.0), self.grip.finger_travel)
+        """Cene kapanma komutu (rad, 0 = acik). Komut degistiyse True (beklemek gerekir)."""
+        s = min(max(float(s), 0.0), self.grip.jaw_travel)
         changed = self.grip_cmd is None or abs(s - self.grip_cmd) > 1e-6
         self.grip_cmd = s
         self.pub_grip.publish(Float64MultiArray(data=[s, s]))

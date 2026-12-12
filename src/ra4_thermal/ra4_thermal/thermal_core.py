@@ -6,7 +6,7 @@ pytest ile calisir.
 
 Sanal sensor modeli
 -------------------
-Sensor tutucunun avuc yuzundedir (parmaklarin arasinda). Algilama alanindaki EN YAKIN
+Sensor kiskacin avuc yuzundedir (cenelerin arasinda). Algilama alanindaki EN YAKIN
 nesnenin sicakligini, mesafeyle ustel olarak sonumlenen bir agirlikla hisseder:
 
     d          = sensor noktasinin nesne yuzeyine en kisa mesafesi (silindir)
@@ -222,11 +222,11 @@ class Zone:
     label: str            # 'cold' | 'warm' | 'hot'
     azimuth_deg: float
     radius: float = 0.40
-    size_radial: float = 0.14
-    size_tangential: float = 0.18
+    size_radial: float = 0.20
+    size_tangential: float = 0.10
     thickness: float = 0.004
     color: tuple = (0.5, 0.5, 0.5)
-    slot_spacing: float = 0.055
+    slot_spacing: float = 0.065
 
     @property
     def center(self) -> tuple:
@@ -234,12 +234,15 @@ class Zone:
         return (self.radius * math.cos(a), self.radius * math.sin(a))
 
     def slot(self, index: int) -> tuple:
-        """Plaka uzerindeki birakma noktasi: 0 merkez, 1 ve 2 teget yonde iki yan."""
+        """Plaka uzerindeki birakma noktasi: 0 merkez, 1 ic, 2 dis (radyal dogrultuda).
+
+        Kiskacin ceneleri teget yonde acilir; yuvalar radyal dizildigi icin acik cene yandaki
+        nesnenin icinden gecmez."""
         offsets = (0.0, -self.slot_spacing, self.slot_spacing)
         off = offsets[index % len(offsets)]
         a = math.radians(self.azimuth_deg)
         cx, cy = self.center
-        return (cx - off * math.sin(a), cy + off * math.cos(a))
+        return (cx + off * math.cos(a), cy + off * math.sin(a))
 
 
 # Robotun arkasinda uc plaka. joint1 limiti +-3.05 rad (+-174.8 derece) oldugu icin tam 180
@@ -422,39 +425,102 @@ class ProbeMonitor:
         return None
 
 
-# ============================================================== tutucu ve hareket planlama
+# ============================================================== kiskac ve hareket planlama
+def _pt(v, name) -> tuple:
+    if not (isinstance(v, (list, tuple)) and len(v) == 2):
+        raise ValueError(f'{name} [y, z] biciminde olmali')
+    return (float(v[0]), float(v[1]))
+
+
 @dataclass(frozen=True)
 class Gripper:
-    palm_length: float = 0.012     # tool0 -> avuc yuzu (sensor noktasi)
-    tcp_offset: float = 0.045      # tool0 -> tutma noktasi
-    open_half_gap: float = 0.045
-    finger_thickness: float = 0.008
-    finger_travel: float = 0.04
+    """Kiskac: avuca mafsalli iki cene, her biri kendi mafsali etrafinda iceri doner.
+
+    Cene noktalari mafsala gore (y disari, z arac ekseni boyunca asagi) ve cene ACIKKEN
+    verilir; eklem acisi 0 = tam acik, pozitif = kapanma. Sol cene +y tarafindadir, sag cene
+    aynasidir. Ayni sayilar URDF'te (ra4.urdf.xacro) cene gorselini de uretir.
+    """
+    palm_length: float = 0.012          # tool0 -> avuc yuzu (sensor noktasi)
+    tcp_offset: float = 0.052           # tool0 -> tutma noktasi
+    pivot_half_gap: float = 0.036       # mafsal ekseninin arac eksenine uzakligi
+    pivot_drop: float = 0.005           # mafsal ekseni avuc yuzunun ne kadar altinda
+    jaw_elbow: tuple = (0.016, 0.011)
+    jaw_tip: tuple = (0.016, 0.031)
+    jaw_hook: tuple = (0.0105, 0.0376)  # iceri kivrik uc (tirnak)
+    jaw_thickness: float = 0.007
+    pad_thickness: float = 0.003        # tirnak ucundaki lastik ped
+    jaw_travel: float = 0.8             # rad, en fazla kapanma
+
+    @staticmethod
+    def _rot(p, a):
+        c, s = math.cos(a), math.sin(a)
+        return (p[0] * c - p[1] * s, p[0] * s + p[1] * c)
+
+    def pad_corners(self) -> list:
+        """Lastik pedin (y, z) koseleri, mafsala gore, cene acikken."""
+        ty, tz = self.jaw_tip
+        hy, hz = self.jaw_hook
+        ln = math.hypot(hy - ty, hz - tz)
+        dy, dz = (hy - ty) / ln, (hz - tz) / ln
+        ny, nz = -dz, dy
+        w = self.jaw_thickness * 1.1 / 2.0
+        ey, ez = hy + dy * self.pad_thickness, hz + dz * self.pad_thickness
+        return [(hy + ny * w, hz + nz * w), (ey + ny * w, ez + nz * w),
+                (ey - ny * w, ez - nz * w), (hy - ny * w, hz - nz * w)]
+
+    def contact_point(self, angle: float) -> tuple:
+        """Cene 'angle' kadar kapaliyken pedin arac eksenine en yakin noktasi:
+        (eksene uzaklik, tool0'dan arac ekseni boyunca derinlik)."""
+        pts = [self._rot(p, angle) for p in self.pad_corners()]
+        y, z = min(pts, key=lambda q: q[0])
+        return self.pivot_half_gap + y, self.palm_length + self.pivot_drop + z
+
+    def inner_half_gap(self, angle: float) -> float:
+        return self.contact_point(angle)[0]
 
     def close_command(self, object_radius: float, squeeze: float = 0.001) -> float:
-        """Parmak basina kapanma (m): parmak ic yuzu nesneye degecek kadar (+ hafif sikma)."""
-        s = self.open_half_gap - (object_radius + self.finger_thickness / 2.0) + squeeze
-        return min(max(s, 0.0), self.finger_travel)
+        """Ceneleri nesneye degecek kadar (+ hafif sikma) kapatan eklem acisi (rad)."""
+        target = object_radius - squeeze
+        if self.inner_half_gap(0.0) <= target:
+            return 0.0
+        if self.inner_half_gap(self.jaw_travel) > target:
+            return self.jaw_travel
+        lo, hi = 0.0, self.jaw_travel
+        for _ in range(50):                # ic bosluk aci arttikca azalir: ikiye bolme
+            mid = (lo + hi) / 2.0
+            if self.inner_half_gap(mid) > target:
+                lo = mid
+            else:
+                hi = mid
+        return hi
 
 
 def load_gripper(geometry_path: str) -> Gripper:
     with open(geometry_path, 'r', encoding='utf-8') as f:
         g = yaml.safe_load(f).get('gripper') or {}
     try:
-        return Gripper(palm_length=float(g['palm_length']), tcp_offset=float(g['tcp_offset']),
-                       open_half_gap=float(g['open_half_gap']),
-                       finger_thickness=float(g['finger_thickness']),
-                       finger_travel=float(g['finger_travel']))
+        grip = Gripper(palm_length=float(g['palm_length']), tcp_offset=float(g['tcp_offset']),
+                       pivot_half_gap=float(g['pivot_half_gap']),
+                       pivot_drop=float(g['pivot_drop']),
+                       jaw_elbow=_pt(g['jaw_elbow'], 'jaw_elbow'),
+                       jaw_tip=_pt(g['jaw_tip'], 'jaw_tip'),
+                       jaw_hook=_pt(g['jaw_hook'], 'jaw_hook'),
+                       jaw_thickness=float(g['jaw_thickness']),
+                       pad_thickness=float(g['pad_thickness']),
+                       jaw_travel=float(g['jaw_travel']))
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'geometry.yaml gripper bolumu eksik/hatali: {exc}') from exc
+    if not 0.0 < grip.jaw_travel <= 1.5 or grip.pivot_half_gap <= 0.0:
+        raise ValueError('geometry.yaml gripper: jaw_travel (0, 1.5] rad, pivot_half_gap > 0 olmali')
+    return grip
 
 
 @dataclass(frozen=True)
 class MotionHeights:
     """Hareket yukseklikleri (m)."""
     approach: float = 0.16       # sensorun nesne ustune mesafesi (menzil disi)
-    probe: float = 0.02          # olcum: sensor nesneye 2 cm (acik parmaklar nesnenin iki yaninda)
-    grasp_ratio: float = 0.6     # TCP nesne boyunun %60'inda
+    probe: float = 0.02          # olcum: sensor nesneye 2 cm (acik ceneler nesnenin iki yaninda)
+    grasp_ratio: float = 0.5     # TCP (cene temas noktasi) nesne boyunun ortasinda
     transport_z: float = 0.23    # tasima sirasinda TCP yuksekligi (dunyada)
     retreat: float = 0.25        # refleks sonrasi sensorun nesne ustune mesafesi
     retreat_back: float = 0.12   # refleksle tabana dogru yatay cekilme

@@ -3,7 +3,7 @@
 BLMU7619 Robot Teknolojileri vize ve final projesi. Kendi tasarımım olan 4-DoF eklemli robot
 kolun URDF/Xacro modeli, Gazebo simülasyonu, ros2_control ile eklem kontrolü, düz kinematik hata
 analizi, hareket dizisi ve sensör görselleştirmesi. Final projesinde (Soru 1) kola sanal bir
-sıcaklık sensörü, iki parmaklı tutucu ve insan benzeri **sıcaklık refleksi** eklendi: bkz. [Final — Soru 1](#final--soru-1-sıcaklık-refleksi).
+sıcaklık sensörü, iki çeneli kıskaç ve insan benzeri **sıcaklık refleksi** eklendi: bkz. [Final — Soru 1](#final--soru-1-sıcaklık-refleksi).
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ ros2 run ra4_control fk_calc 0.5 0.4 0.6 0.3
 | `ra4_description` | ament_cmake | Xacro modeli, `geometry.yaml`, RViz yapılandırması, `display.launch.py` |
 | `ra4_bringup` | ament_cmake | Gazebo dünyası, `sim.launch.py`, ros_gz köprüsü ve ros2_control kontrolcü ayarları |
 | `ra4_control` | ament_python | Kinematik kütüphanesi ve node'lar (aşağıda), birim testleri |
-| `ra4_thermal` | ament_python | Final Soru 1: sanal sıcaklık sensörü, tutucu ile sıcaklığa göre ayıklama, panel, değerlendirici |
+| `ra4_thermal` | ament_python | Final Soru 1: sanal sıcaklık sensörü, kıskaçla sıcaklığa göre ayıklama, panel, değerlendirici |
 
 `ra4_control` node'ları:
 
@@ -170,7 +170,7 @@ Birim testleri: `colcon test --packages-select ra4_control && colcon test-result
 
 ## Final — Soru 1: Sıcaklık refleksi
 
-Kolun ucuna iki parmaklı bir **tutucu** ve avuç içine bir **sıcaklık sensörü** eklendi. Robotun
+Kolun ucuna iki çeneli bir **kıskaç** ve avuç içine bir **sıcaklık sensörü** eklendi. Robotun
 önünde sıcaklıkları farklı nesneler, arkasında üç bırakma plakası (SOĞUK mavi, ILIK yeşil,
 SICAK turuncu) var. Robot her nesneye yaklaşır, sıcaklığını hisseder ve kademesine göre davranır:
 
@@ -189,11 +189,15 @@ robot sıcaklığı yalnızca sensörden öğrenir. Eşikler parametre olarak de
 
 ### Vize sonrası değişiklikler
 
-- `ra4.urdf.xacro`: `tool0`'a sabit **tutucu** (avuç + iki prizmatik parmak: `finger_left_joint`,
-  `finger_right_joint`) ve avuç yüzünde `thermo_sensor_link` eklendi. Ölçüler `geometry.yaml →
-  gripper` bölümünde.
-- `controllers.yaml` + `sim.launch.py`: parmaklar için `gripper_controller`
-  (`position_controllers/JointGroupPositionController`, komut `/gripper_controller/commands`).
+- `ra4.urdf.xacro`: `tool0`'a sabit **kıskaç** ve avuç yüzünde `thermo_sensor_link` eklendi.
+  Kıskaç: avuç + kenarlarındaki iki mafsal + mafsallara **döner eklemle** (`finger_left_joint`,
+  `finger_right_joint`, 0 = tam açık, 0…0.8 rad kapanma) bağlı iki çene. Her çene mafsal → dirsek
+  → uç → içe kıvrık tırnak ve ucunda lastik pedden oluşur; kapanınca tırnaklar nesneyi iki
+  yandan kavrar. Ölçüler `geometry.yaml → gripper` bölümünde; aynı sayılar `thermal_core.Gripper`
+  içinde kapanma açısını hesaplar (nesne yarıçapına göre ikiye bölme ile: 25 mm yarıçap → 27°).
+- `controllers.yaml` + `sim.launch.py`: çeneler için `gripper_controller`
+  (`position_controllers/JointGroupPositionController`, komut `/gripper_controller/commands`,
+  radyan).
 - `kinematics.py`: kapalı form **ters kinematik** (`inverse_kinematics`, araç ekseninde ofsetli
   hedef için `tool_offset`) ve `tool_point`; birim testleri.
 - Yeni paket `ra4_thermal`: sanal sensör, karar mekanizması, nesne taşıyıcı, sıcaklık paneli,
@@ -202,7 +206,7 @@ robot sıcaklığı yalnızca sensörden öğrenir. Eşikler parametre olarak de
 
 ### Sanal sensör modeli (`virtual_thermo_sensor`)
 
-Sensör avuç yüzündedir (parmakların arasında). Konumu `/joint_states` + düz kinematikle bulunur.
+Sensör avuç yüzündedir (çenelerin arasında). Konumu `/joint_states` + düz kinematikle bulunur.
 Algılama alanındaki **en yakın** nesnenin sıcaklığı mesafeyle üstel sönümlenerek hissedilir:
 
 ```
@@ -228,12 +232,12 @@ stateDiagram-v2
     HOME --> SELECT
     SELECT --> APPROACH: sıradaki nesne
     SELECT --> DONE: nesne kalmadı
-    APPROACH --> PROBE: parmaklar açık, nesnenin üstünde
+    APPROACH --> PROBE: çeneler açık, nesnenin üstünde
     PROBE --> HOT_REFLEX: ÇOK SICAK (onaylı, iniş sırasında)
     PROBE --> COLD_REFLEX: ÇOK SOĞUK (onaylı, iniş sırasında)
     PROBE --> GRASP: SOĞUK / ILIK / SICAK (ölçüm yüksekliğinde 20 ölçüm)
     PROBE --> NO_READING: 3 s geçerli ölçüm yok
-    GRASP --> TRANSPORT: parmaklar kapandı, nesne kaldırıldı
+    GRASP --> TRANSPORT: çeneler kapandı, nesne kaldırıldı
     TRANSPORT --> PLACE: kendi plakasının üstünde
     PLACE --> SELECT: bırakıldı
     HOT_REFLEX --> SELECT
@@ -262,12 +266,15 @@ alanlarını okumaz.
 
 ### Tutma ve taşıma (`object_carrier`)
 
-Parmaklar gerçek eklemlerdir ve nesneyi saracak kadar kapanır. Nesne ise sürtünmeyle değil,
-parmaklar kapandığı anda tutucuya "bağlanarak" taşınır: `object_carrier`, tutma noktasının
+Çeneler gerçek eklemlerdir ve tırnaklar nesneye değecek kadar kapanır. Nesne ise sürtünmeyle değil,
+çeneler kapandığı anda kıskaca "bağlanarak" taşınır: `object_carrier`, tutma noktasının
 konumunu düz kinematikle hesaplayıp nesneyi Gazebo'da `/world/ra4_world/set_pose` servisiyle
 (ros_gz_bridge üzerinden) 10 Hz'de oraya taşır; bırakınca nesne plakada kalır. Sebep: Gazebo'da
-parmak–nesne teması nesneyi kaydırıp fırlatabiliyor; canlı demoda güvenilir olması için bu yol
-seçildi. Parmak ve avuçta çarpışma geometrisi yoktur.
+çene–nesne teması nesneyi kaydırıp fırlatabiliyor; canlı demoda güvenilir olması için bu yol
+seçildi. Çene ve avuçta çarpışma geometrisi yoktur.
+
+Bırakma plakalarında üç yuva **radyal** doğrultuda dizilidir (merkez, iç, dış; 6.5 cm arayla).
+Kıskacın çeneleri teğet yönde açıldığı için açık çene yandaki nesnenin içinden geçmez.
 
 ### Sıcaklık kontrol paneli (`thermal_visualizer`)
 
@@ -279,9 +286,9 @@ güncellenir; zaman ekseni simülasyon saatidir, bu yüzden Gazebo duraklatılı
 - **Simülasyon kontrolü:** Duraklat / Devam ve duraklatılmışken 0.1 s adım
   (`/world/ra4_world/control`, `ros_gz_interfaces/srv/ControlWorld` köprüsüyle); simülasyon saati
   ve gerçek zaman oranı.
-- **Eklemler:** q1…q4 (derece) ve parmak açıklığı (mm), `/joint_states`'ten.
+- **Eklemler:** q1…q4 (derece) ve çene açıklığı (mm), `/joint_states`'ten.
 - **Üstten canlı görünüm:** kolun izdüşümü, sensörün algılama alanı (12 cm), nesneler (karar
-  rengine boyanır; tutulan nesne tutucuyla birlikte hareket eder) ve üç bırakma bölgesi.
+  rengine boyanır; tutulan nesne kıskaçla birlikte hareket eder) ve üç bırakma bölgesi.
 - **Grafik:** son 40 s'nin sıcaklık–zaman grafiği (ham ölçüm + Kalman, kademe bantları).
 - **Tablo:** her nesne için hissedilen sıcaklık, kademe, yapılan işlem ve süre; işlenen nesne
   vurgulanır.

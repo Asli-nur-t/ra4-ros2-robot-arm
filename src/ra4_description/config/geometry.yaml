@@ -36,15 +36,22 @@ joints:          # aktif eklem limitleri
   joint3: {lower: -2.30, upper: 2.30, effort: 40.0, velocity: 1.5}
   joint4: {lower: -2.00, upper: 2.00, effort: 15.0, velocity: 2.0}
 
-gripper:         # iki parmakli tutucu (final projesi), tool0'a sabit
+gripper:         # kiskac (final projesi), tool0'a sabit avuc + iki mafsalli cene
   palm_length: 0.012      # tool0 -> avuc yuzu (arac ekseni boyunca); sicaklik sensoru burada
-  palm_width: 0.11        # parmaklarin hareket ekseni boyunca
+  palm_width: 0.084       # cenelerin acildigi eksen boyunca
   palm_depth: 0.03
-  finger_length: 0.055
-  finger_thickness: 0.008
-  finger_width: 0.02
-  open_half_gap: 0.045    # acikken parmak merkezinin arac eksenine uzakligi
-  finger_travel: 0.04     # parmak basina en fazla iceri kapanma
-  tcp_offset: 0.045       # tool0 -> tutma noktasi (TCP), arac ekseni boyunca
+  pivot_half_gap: 0.036   # cene mafsal ekseninin arac eksenine uzakligi
+  pivot_drop: 0.005       # mafsal ekseni avuc yuzunun ne kadar altinda
+  knuckle_radius: 0.006   # mafsal silindiri
+  # Cene noktalari mafsala gore [y disari, z asagi], cene ACIKKEN (eklem acisi 0):
+  # mafsal -> dirsek -> uc -> iceri kivrik tirnak
+  jaw_elbow: [0.016, 0.011]
+  jaw_tip: [0.016, 0.031]
+  jaw_hook: [0.0105, 0.0376]
+  jaw_thickness: 0.007
+  jaw_width: 0.018
+  pad_thickness: 0.003    # tirnak ucundaki lastik ped
+  jaw_travel: 0.8         # rad; 0 = tam acik, pozitif = kapanma
+  tcp_offset: 0.052       # tool0 -> tutma noktasi (cene temasi), arac ekseni boyunca
   palm_mass: 0.08
   finger_mass: 0.03

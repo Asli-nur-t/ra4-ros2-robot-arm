@@ -5,7 +5,7 @@ Pencerede:
     Kalman tahmini, nesneye mesafe (TEMAS / mm / menzil disi), -20..100 C renk olcegi
   - Simulasyon kontrolu: Duraklat / Devam / Tek adim (Gazebo /world/<world>/control servisi),
     simulasyon saati ve gercek zaman orani (RTF)
-  - Eklem acilari (q1..q4) ve parmak acikligi
+  - Eklem acilari (q1..q4) ve kiskac cene acikligi
   - Ustten canli gorunum: robot kolunun izdusumu, sensorun algilama alani, nesneler (karar
     rengine boyanir; tutulan nesne tutucuyla birlikte hareket eder), birakma plakalari
   - Son 40 s'nin sicaklik-zaman grafigi (ham olcum + Kalman, kademe bantlari)
@@ -116,7 +116,7 @@ class PanelNode(Node):
         self.results: dict = {}
         self.alerts = deque(maxlen=4)
         self.q = None
-        self.finger = None
+        self.finger = None            # sol cene eklem acisi (rad)
         self.control_msg = ''
         self.commanded_pause = None   # (duraklat mi, duvar saati) son basarili komut
         self._control = None
@@ -203,8 +203,7 @@ class PanelNode(Node):
     def finger_gap_mm(self):
         if self.finger is None:
             return None
-        inner = 2.0 * (self.grip.open_half_gap - self.finger) - self.grip.finger_thickness
-        return max(inner, 0.0) * 1000.0
+        return 2.0 * max(self.grip.inner_half_gap(self.finger), 0.0) * 1000.0
 
     # ------------------------------------------------------------ simulasyon kontrolu
     def control_available(self) -> bool:
@@ -299,7 +298,7 @@ class ThermalPanel:
                  font=('DejaVu Sans', 11)).pack(anchor='w', pady=(10, 2))
         for i in range(4):
             self.info[f'q{i + 1}'] = self._row(left, f'q{i + 1} ({JOINT_NAMES[i]})')
-        self.info['gap'] = self._row(left, 'Parmak açıklığı')
+        self.info['gap'] = self._row(left, 'Çene açıklığı')
 
         # ---- orta: ustten canli gorunum
         tk.Label(mid, text='Üstten canlı görünüm', bg=PANEL, fg=MUTED,
@@ -418,7 +417,7 @@ class ThermalPanel:
             for sr, st in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                 pts += self._w2c(zx + sr * hr * ux + st * ht * tx, zy + sr * hr * uy + st * ht * ty)
             m.create_polygon(*pts, fill=ZONE_COLORS[label], stipple='gray50', outline='')
-            lx, ly = self._w2c(zx * 1.32, zy * 1.32)
+            lx, ly = self._w2c(zx * 1.45, zy * 1.45)
             m.create_text(lx, ly, text=LEVEL_UI[label], fill=ZONE_COLORS[label],
                           font=('DejaVu Sans', 8, 'bold'))
         r = 0.10 * MAP_SCALE

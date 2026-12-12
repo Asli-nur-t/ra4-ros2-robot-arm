@@ -166,14 +166,36 @@ def test_default_scene_plans_and_zones_reachable(geom, grip):
             plan_place_targets(z.slot(i), z, 0.07, geom, grip)
 
 
-def test_grasp_closes_on_object(grip):
-    s = grip.close_command(0.025, squeeze=0.0)
-    inner_face = grip.open_half_gap - s - grip.finger_thickness / 2
-    assert inner_face == pytest.approx(0.025)
+def test_claw_closes_on_object(grip):
+    a = grip.close_command(0.025, squeeze=0.0)
+    assert 0.0 < a < grip.jaw_travel
+    gap, depth = grip.contact_point(a)
+    assert gap == pytest.approx(0.025, abs=1e-6)
+    # cene temasi TCP derinliginde (+-2 mm): nesne TCP'den tutulup tasinir
+    assert depth == pytest.approx(grip.tcp_offset, abs=0.002)
+
+
+def test_claw_open_clears_object_and_closed_does_not_cross(grip):
+    assert grip.inner_half_gap(0.0) >= 0.025 + 0.012     # acikken en az 12 mm pay
+    assert grip.inner_half_gap(grip.jaw_travel) > 0.0      # tam kapali: ceneler kesismez
+    gaps = [grip.inner_half_gap(grip.jaw_travel * k / 20) for k in range(21)]
+    assert all(a > b for a, b in zip(gaps, gaps[1:]))      # kapandikca bosluk azalir
+
+
+def test_claw_command_saturates(grip):
+    assert grip.close_command(0.06) == 0.0                 # cok genis: acik kalir
+    assert grip.close_command(0.001) == grip.jaw_travel    # cok ince: tam kapanir
+
+
+def test_palm_just_above_object_when_grasping(grip):
+    o = _obj()
+    tcp_z = o.z0 + MotionHeights().grasp_ratio * o.height
+    palm_z = tcp_z + grip.tcp_offset - grip.palm_length
+    assert 0.0 < palm_z - o.top_z <= 0.006                 # sensor nesneye degecek kadar yakin
 
 
 def test_center_offset_below_tcp():
-    assert object_center_offset(_obj(), MotionHeights()) == pytest.approx(0.007)
+    assert object_center_offset(_obj(), MotionHeights()) == pytest.approx(0.0)
 
 
 def test_zone_slots_separated():
@@ -181,7 +203,11 @@ def test_zone_slots_separated():
         pts = [z.slot(i) for i in range(3)]
         for i in range(3):
             for j in range(i + 1, 3):
-                assert math.dist(pts[i], pts[j]) >= 0.05
+                assert math.dist(pts[i], pts[j]) >= 0.05 + 0.01
+        # yuvalar radyal dizili: kiskac cenesi teget yonde acildigindan komsu nesneye girmez
+        ux, uy = math.cos(math.radians(z.azimuth_deg)), math.sin(math.radians(z.azimuth_deg))
+        dx, dy = pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]
+        assert abs(dx * uy - dy * ux) < 1e-9
 
 
 # ------------------------------------------------------------ senaryo

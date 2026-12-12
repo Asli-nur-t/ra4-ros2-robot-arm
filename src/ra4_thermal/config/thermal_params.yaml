@@ -13,7 +13,7 @@ thermal_reflex:
     # Hareket yukseklikleri
     approach_height: 0.16   # sensorun nesne ustune mesafesi (menzil disi -> yolda olcum yok)
     probe_height: 0.02      # olcum: sensor nesneye 2 cm, acik parmaklar nesnenin iki yaninda
-    grasp_ratio: 0.6        # tutma noktasi nesne boyunun %60'inda
+    grasp_ratio: 0.5        # tutma noktasi (cene temasi) nesne boyunun ortasinda
     transport_z: 0.23       # tasima yuksekligi (TCP, dunyada)
     retreat_height: 0.25    # refleks sonrasi sensorun nesne ustune mesafesi
     retreat_back: 0.12      # refleksle tabana dogru yatay cekilme

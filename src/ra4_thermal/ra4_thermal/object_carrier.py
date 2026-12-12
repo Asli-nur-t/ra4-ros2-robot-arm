@@ -6,7 +6,7 @@ yayinlar. Bu node o andan itibaren nesneyi Gazebo'da tutma noktasinin (TCP) alti
     nesne merkezi = TCP + offset * (arac ekseni)     (arac dik asagi bakarken TCP'nin altinda)
 Birakmada {"action": "detach", "object": "obj_3"} gelir; nesne son konumunda kalir.
 
-Neden surtunmeyle tutma degil? Gazebo'da parmak-nesne temasi kucuk zaman adimlarinda nesneyi
+Neden surtunmeyle tutma degil? Gazebo'da cene-nesne temasi kucuk zaman adimlarinda nesneyi
 kaydirip firlatabiliyor; canli demoda guvenilir olmasi icin nesne tutucuya "baglanir".
 Parmaklar yine gercek eklemlerdir ve nesneyi saracak kadar kapanir.
 
