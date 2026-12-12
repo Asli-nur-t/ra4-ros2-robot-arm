@@ -66,3 +66,26 @@ def test_quaternion_roundtrip(geom):
 def test_invalid_joints_rejected(geom, q):
     with pytest.raises(ValueError):
         validate_joints(q, geom)
+
+
+# ------------------------------------------------------------ ters kinematik (final)
+def test_ik_roundtrip_tool_down(geom):
+    from ra4_control.kinematics import inverse_kinematics
+    rng = np.random.default_rng(7)
+    for _ in range(300):
+        r = rng.uniform(0.30, 0.52)
+        a = rng.uniform(-3.0, 3.0)
+        z = rng.uniform(0.09, 0.30)
+        x, y = r * math.cos(a), r * math.sin(a)
+        q = inverse_kinematics(x, y, z, math.pi, geom)
+        validate_joints(q, geom)
+        T = forward_kinematics(q, geom)
+        assert np.allclose(T[:3, 3], (x, y, z), atol=1e-9)
+        # arac dik asagi bakiyor: tool z ekseni -z yonunde
+        assert np.allclose(T[:3, 2], (0.0, 0.0, -1.0), atol=1e-9)
+
+
+def test_ik_unreachable_raises(geom):
+    from ra4_control.kinematics import inverse_kinematics
+    with pytest.raises(ValueError):
+        inverse_kinematics(2.0, 0.0, 0.2, math.pi, geom)

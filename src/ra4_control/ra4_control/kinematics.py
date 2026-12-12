@@ -147,6 +147,50 @@ def ee_position_closed_form(q: Sequence[float], geom: Geometry) -> np.ndarray:
     return np.array([math.cos(q1) * r, math.sin(q1) * r, z])
 
 
+def within_limits(q: Sequence[float], geom: Geometry) -> bool:
+    return all(geom.lower[i] <= float(q[i]) <= geom.upper[i] for i in range(NUM_JOINTS))
+
+
+def inverse_kinematics(x: float, y: float, z: float, phi: float, geom: Geometry,
+                       prefer_positive_elbow: bool = True) -> np.ndarray:
+    """Ters kinematik (vize sonrasi eklendi).
+
+    Hedef: uc efektor konumu (x, y, z) ve arac acisi phi = q2 + q3 + q4
+    (kol duzleminde +z ekseninden olculur; phi = pi -> arac dik asagi bakar).
+
+        q1 = atan2(y, x)
+        r  = sqrt(x^2 + y^2)
+        u  = r - l4*sin(phi),  v = z - h0 - h1 - l4*cos(phi)      (bilek noktasi)
+        cos(q3) = (u^2 + v^2 - l2^2 - l3^2) / (2*l2*l3)
+        q2 = atan2(u, v) - atan2(l3*sin(q3), l2 + l3*cos(q3))
+        q4 = phi - q2 - q3
+
+    Iki dirsek cozumunden eklem limitlerine uyan secilir. Ulasilamayan ya da limit disi
+    hedefte ValueError atar.
+    """
+    vals = (x, y, z, phi)
+    if not all(math.isfinite(float(v)) for v in vals):
+        raise ValueError('IK hedefi sonlu sayi olmali')
+    r = math.hypot(x, y)
+    q1 = math.atan2(y, x) if r > 1e-9 else 0.0
+    u = r - geom.l4 * math.sin(phi)
+    v = z - geom.h0 - geom.h1 - geom.l4 * math.cos(phi)
+    c3 = (u * u + v * v - geom.l2 ** 2 - geom.l3 ** 2) / (2.0 * geom.l2 * geom.l3)
+    if c3 > 1.0 + 1e-9 or c3 < -1.0 - 1e-9:
+        raise ValueError(f'Hedef erisim disinda: ({x:.3f}, {y:.3f}, {z:.3f})')
+    c3 = max(-1.0, min(1.0, c3))
+    s3_abs = math.sqrt(max(0.0, 1.0 - c3 * c3))
+    order = (s3_abs, -s3_abs) if prefer_positive_elbow else (-s3_abs, s3_abs)
+    for s3 in order:
+        q3 = math.atan2(s3, c3)
+        q2 = math.atan2(u, v) - math.atan2(geom.l3 * s3, geom.l2 + geom.l3 * c3)
+        q4 = math.atan2(math.sin(phi - q2 - q3), math.cos(phi - q2 - q3))
+        q = np.array([q1, q2, q3, q4])
+        if within_limits(q, geom):
+            return q
+    raise ValueError(f'Hedef icin eklem limitlerine uyan cozum yok: ({x:.3f}, {y:.3f}, {z:.3f})')
+
+
 def joint_positions(q: Sequence[float], geom: Geometry) -> list[np.ndarray]:
     """Her frame orijininin tabana gore konumu [p1, p2, p3, p4, p5]."""
     T = np.eye(4)

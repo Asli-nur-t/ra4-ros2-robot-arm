@@ -48,6 +48,7 @@
   <material name="joint_gray"><color rgba="0.35 0.36 0.38 1.0"/></material>
   <material name="tool_red"><color rgba="0.85 0.12 0.15 1.0"/></material>
   <material name="camera_black"><color rgba="0.05 0.05 0.05 1.0"/></material>
+  <material name="sensor_yellow"><color rgba="0.95 0.78 0.10 1.0"/></material>
 
   <!-- ===================== Atalet makrolari ===================== -->
   <!-- Ekseni z olan dolu silindir; kutle merkezi z=cz -->
@@ -182,6 +183,24 @@
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry><sphere radius="0.012"/></geometry>
       <material name="tool_red"/>
+    </visual>
+    <xacro:tiny_inertial/>
+  </link>
+
+  <!-- Sicaklik sensoru (final projesi): uc efektore (tool0) sabit.
+       Sanal sensor node'u (ra4_thermal/virtual_thermo_sensor) olcumu bu frame ile yayinlar;
+       olcum noktasi tool0 orijinidir. Gorsel: tool0 kuresinin cevresinde sari bir halka. -->
+  <joint name="thermo_sensor_joint" type="fixed">
+    <parent link="tool0"/>
+    <child link="thermo_sensor_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="thermo_sensor_link">
+    <visual>
+      <origin xyz="0 0 -0.004" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.016" length="0.006"/></geometry>
+      <material name="sensor_yellow"/>
     </visual>
     <xacro:tiny_inertial/>
   </link>
