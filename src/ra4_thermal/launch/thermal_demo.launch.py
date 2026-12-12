@@ -16,8 +16,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, IncludeLaunchDescription, LogInfo,
-                            OpaqueFunction, RegisterEventHandler)
+from launch.actions import (DeclareLaunchArgument, EmitEvent, GroupAction,
+                            IncludeLaunchDescription, LogInfo, OpaqueFunction,
+                            RegisterEventHandler)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -121,6 +122,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true', description='RViz ac'),
         DeclareLaunchArgument('auto_exit', default_value='false',
                               description='Degerlendirme bitince her seyi kapat'),
-        sim,
+        # scoped=True: sim.launch.py'ye verilen rviz:=false bizim 'rviz' argumanimizi ezmesin
+        GroupAction([sim], scoped=True, forwarding=True),
         OpaqueFunction(function=_setup),
     ])
