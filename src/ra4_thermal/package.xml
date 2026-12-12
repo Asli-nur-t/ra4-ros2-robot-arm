@@ -3,7 +3,7 @@
 <package format="3">
   <name>ra4_thermal</name>
   <version>0.1.0</version>
-  <description>RA4 icin sanal sicaklik sensoru (mesafeye bagli, Gauss gurultulu), sicaklik refleksi durum makinesi ve deney degerlendirmesi (BLMU7619 final, Soru 1).</description>
+  <description>RA4 tutucu kol icin sanal sicaklik sensoru (mesafeye bagli, Gauss gurultulu), 5 kademeli sicaklik refleksi durum makinesi, nesne tasima, sicaklik paneli ve deney degerlendirmesi (BLMU7619 final, Soru 1).</description>
   <maintainer email="aslinur@example.com">Aslinur Topcu</maintainer>
   <license>MIT</license>
 
@@ -13,6 +13,10 @@
   <exec_depend>ra4_control</exec_depend>
   <exec_depend>ra4_bringup</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>position_controllers</exec_depend>
   <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>control_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
@@ -22,6 +26,8 @@
   <exec_depend>rviz2</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-tk</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
 

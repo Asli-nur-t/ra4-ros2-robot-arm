@@ -10,21 +10,23 @@ virtual_thermo_sensor:
 
 thermal_reflex:
   ros__parameters:
-    # Uc efektorun nesne ustune mesafeleri
-    approach_height: 0.16   # yaklasma (menzil disi -> yolculukta olcum gecersiz)
-    probe_height: 0.02      # olcum yuksekligi
-    touch_height: 0.014     # ilik nesneyi tutma yuksekligi
-    retreat_height: 0.25    # refleks sonrasi yukseklik
+    # Hareket yukseklikleri
+    approach_height: 0.16   # sensorun nesne ustune mesafesi (menzil disi -> yolda olcum yok)
+    probe_height: 0.02      # olcum: sensor nesneye 2 cm, acik parmaklar nesnenin iki yaninda
+    grasp_ratio: 0.6        # tutma noktasi nesne boyunun %60'inda
+    transport_z: 0.23       # tasima yuksekligi (TCP, dunyada)
+    retreat_height: 0.25    # refleks sonrasi sensorun nesne ustune mesafesi
     retreat_back: 0.12      # refleksle tabana dogru yatay cekilme
     probe_descent_time: 5.0 # yaklasmadan olcum yuksekligine inis suresi
 
-    # Karar esikleri (hissedilen sicaklik, insan agri esiklerine yakin)
-    hot_on: 45.0
-    hot_off: 42.0
-    cold_on: 15.0
-    cold_off: 18.0
-    confirm_count: 4        # esik art arda kac olcumde asilmali (20 Hz -> 0.2 s)
-    settle_samples: 20      # ilik karari icin olcum yuksekliginde toplanacak olcum
+    # Kademe sinirlari (hissedilen sicaklik, C)
+    level_very_cold_max: 5.0
+    level_cold_max: 18.0
+    level_warm_max: 38.0
+    level_hot_max: 50.0
+    hysteresis: 1.5         # her sinirda +- histerezis
+    confirm_count: 4        # kademe degisimi icin art arda olcum (20 Hz -> 0.2 s)
+    settle_samples: 20      # olcum yuksekliginde karar icin olcum sayisi
 
     # Kalman filtresi (olcum varyansi = noise_std^2 ile tutarli olmali)
     kalman_process_var: 0.5
@@ -35,17 +37,27 @@ thermal_reflex:
     settle_timeout: 10.0
     start_delay: 3.0
 
-    # Hareket
+    # Hareket sureleri
     move_speed: 0.6
-    min_move_time: 2.0
-    reflex_time_hot: 0.6    # sicak refleksi: cok hizli
+    min_move_time: 1.5
+    reflex_time_hot: 0.6    # cok sicak: cok hizli geri cekilme
     hot_hold_time: 1.0
-    reflex_time_cold: 1.4   # soguk: daha yavas + titreme
+    reflex_time_cold: 1.4   # cok soguk: daha yavas + titreme
     shiver_amplitude: 0.25
     shiver_count: 3
     shiver_period: 0.5
-    touch_time: 1.5         # ilik: in, tut, kalk
-    hold_time: 2.0
+    grasp_descend_time: 1.5
+    gripper_time: 0.8       # parmaklarin acilip kapanmasi icin bekleme
+    lift_time: 1.5
+    place_descend_time: 1.5
+
+object_carrier:
+  ros__parameters:
+    rate_hz: 10.0           # tutulan nesnenin konum guncelleme hizi
+
+thermal_visualizer:
+  ros__parameters:
+    detection_range: 0.12
 
 thermal_eval:
   ros__parameters:

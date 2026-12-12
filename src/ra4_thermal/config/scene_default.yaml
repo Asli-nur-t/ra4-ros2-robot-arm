@@ -1,13 +1,16 @@
 # RA4 sicaklik senaryosu - varsayilan (sabit) yerlesim
 # Konumlar dunya (= base_link) cercevesinde, metre. Sicakliklar Celsius.
-# label: degerlendirme icin gercek sinif. Karar node'u bu alani ve sicakligi OKUMAZ;
-# yalnizca nesnelerin konumlarini kullanir.
+# label: degerlendirme icin gercek kademe (very_cold, cold, warm, hot, very_hot).
+# Karar node'u bu alani ve sicakligi OKUMAZ; yalnizca nesnelerin konumlarini kullanir.
+# Odev sarti: en az 2 fazla sicak (very_hot), 2 fazla soguk (very_cold), 2 ilik (warm).
 name: scene_default
 ambient_temperature: 22.0
 objects:
-  - {name: obj_1, x: 0.42,  y: 0.00,  radius: 0.035, height: 0.08, temperature: 82.0, label: hot}
-  - {name: obj_2, x: 0.26,  y: 0.34,  radius: 0.035, height: 0.08, temperature: 31.0, label: warm}
-  - {name: obj_3, x: -0.12, y: 0.44,  radius: 0.035, height: 0.08, temperature: -8.0, label: cold}
-  - {name: obj_4, x: -0.40, y: 0.14,  radius: 0.035, height: 0.08, temperature: 74.0, label: hot}
-  - {name: obj_5, x: -0.30, y: -0.30, radius: 0.035, height: 0.08, temperature: 34.0, label: warm}
-  - {name: obj_6, x: 0.20,  y: -0.38, radius: 0.035, height: 0.08, temperature: -3.0, label: cold}
+  - {name: obj_1, x: 0.420,  y: -0.300, radius: 0.025, height: 0.07, temperature: -14.0, label: very_cold}
+  - {name: obj_2, x: 0.470,  y: -0.080, radius: 0.025, height: 0.07, temperature: 31.0,  label: warm}
+  - {name: obj_3, x: 0.430,  y: 0.140,  radius: 0.025, height: 0.07, temperature: 86.0,  label: very_hot}
+  - {name: obj_4, x: 0.300,  y: 0.300,  radius: 0.025, height: 0.07, temperature: 7.0,   label: cold}
+  - {name: obj_5, x: 0.120,  y: 0.430,  radius: 0.025, height: 0.07, temperature: 52.0,  label: hot}
+  - {name: obj_6, x: -0.040, y: 0.420,  radius: 0.025, height: 0.07, temperature: -10.0, label: very_cold}
+  - {name: obj_7, x: 0.180,  y: -0.410, radius: 0.025, height: 0.07, temperature: 78.0,  label: very_hot}
+  - {name: obj_8, x: 0.000,  y: -0.420, radius: 0.025, height: 0.07, temperature: 33.0,  label: warm}

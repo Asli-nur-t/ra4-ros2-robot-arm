@@ -1,6 +1,9 @@
-"""Sanal sicaklik sensoru: uc efektor ile nesneler arasindaki mesafeden sicaklik uretir.
+"""Sanal sicaklik sensoru: sensor noktasi ile nesneler arasindaki mesafeden sicaklik uretir.
 
-Abone   : /joint_states  -> duz kinematikle uc efektor (tool0) konumu
+Sensor tutucunun avuc yuzundedir (thermo_sensor_link = tool0 + palm_length, arac ekseninde).
+
+Abone   : /joint_states              -> duz kinematikle sensor noktasinin konumu
+          /ra4/thermal/object_pose   -> tasinan nesnelerin guncel konumu (object_carrier)
 Yayinlar: /ra4/ee_temperature        sensor_msgs/Temperature  (C, gurultulu)
           /ra4/ee_temperature/valid  std_msgs/Bool            (algilama alaninda nesne var mi)
 
@@ -8,9 +11,6 @@ Algilama alaninda (detection_range) nesne yoksa olcum gecersizdir:
 temperature = NaN ve valid = false yayinlanir.
 
 Sensor modeli ve gurultu: ra4_thermal/thermal_core.py basindaki aciklamaya bakiniz.
-
-Kullanim (genelde thermal_demo.launch.py baslatir):
-  ros2 run ra4_thermal virtual_thermo_sensor --ros-args -p scene_file:=<yaml>
 """
 from __future__ import annotations
 
@@ -23,10 +23,12 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import JointState, Temperature
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, String
 
-from ra4_control.kinematics import JOINT_NAMES, ee_position, load_geometry
-from ra4_thermal.thermal_core import SensorModel, load_scene
+from ra4_control.kinematics import (JOINT_NAMES, default_geometry_path, load_geometry,
+                                    tool_point)
+from ra4_thermal.object_poses import ObjectPoseTracker
+from ra4_thermal.thermal_core import SensorModel, load_gripper, load_scene
 
 
 class VirtualThermoSensor(Node):
@@ -38,6 +40,7 @@ class VirtualThermoSensor(Node):
         if not scene_file:
             raise ValueError('scene_file parametresi gerekli')
         self.scene = load_scene(scene_file)
+        self.tracker = ObjectPoseTracker(self.scene.objects)
         self.model = SensorModel(
             detection_range=float(self.declare_parameter('detection_range', 0.12).value),
             decay_length=float(self.declare_parameter('decay_length', 0.06).value),
@@ -50,8 +53,11 @@ class VirtualThermoSensor(Node):
         self.frame_id = str(self.declare_parameter('frame_id', 'thermo_sensor_link').value)
 
         self.geom = load_geometry()
+        self.sensor_offset = load_gripper(default_geometry_path()).palm_length
         self.q: np.ndarray | None = None
         self.create_subscription(JointState, '/joint_states', self._on_js, qos_profile_sensor_data)
+        self.create_subscription(String, '/ra4/thermal/object_pose',
+                                 lambda m: self.tracker.update_from_json(m.data), 50)
         self.pub_t = self.create_publisher(Temperature, '/ra4/ee_temperature', 10)
         self.pub_valid = self.create_publisher(Bool, '/ra4/ee_temperature/valid', 10)
         self.create_timer(1.0 / rate, self._tick)
@@ -68,8 +74,8 @@ class VirtualThermoSensor(Node):
     def _tick(self):
         if self.q is None:
             return
-        p = ee_position(self.q, self.geom)
-        value = self.model.measure(p, self.scene.objects, self.scene.ambient, self.rng)
+        p = tool_point(self.q, self.geom, self.sensor_offset)
+        value = self.model.measure(p, self.tracker.objects, self.scene.ambient, self.rng)
         msg = Temperature()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = self.frame_id

@@ -35,3 +35,16 @@ joints:          # aktif eklem limitleri
   joint2: {lower: -1.70, upper: 1.70, effort: 60.0, velocity: 1.2}
   joint3: {lower: -2.30, upper: 2.30, effort: 40.0, velocity: 1.5}
   joint4: {lower: -2.00, upper: 2.00, effort: 15.0, velocity: 2.0}
+
+gripper:         # iki parmakli tutucu (final projesi), tool0'a sabit
+  palm_length: 0.012      # tool0 -> avuc yuzu (arac ekseni boyunca); sicaklik sensoru burada
+  palm_width: 0.11        # parmaklarin hareket ekseni boyunca
+  palm_depth: 0.03
+  finger_length: 0.055
+  finger_thickness: 0.008
+  finger_width: 0.02
+  open_half_gap: 0.045    # acikken parmak merkezinin arac eksenine uzakligi
+  finger_travel: 0.04     # parmak basina en fazla iceri kapanma
+  tcp_offset: 0.045       # tool0 -> tutma noktasi (TCP), arac ekseni boyunca
+  palm_mass: 0.08
+  finger_mass: 0.03

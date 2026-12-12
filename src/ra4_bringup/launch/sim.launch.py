@@ -5,7 +5,7 @@ Baslatilanlar:
   2. robot_state_publisher (URDF -> /robot_description ve TF)
   3. Robotun Gazebo'ya eklenmesi (ros_gz_sim create)
   4. ros_gz_bridge (saat, IMU, kamera, link pozlari)
-  5. Kontrolculer: joint_state_broadcaster -> arm_controller (sirayla)
+  5. Kontrolculer: joint_state_broadcaster -> arm_controller -> gripper_controller (sirayla)
   6. ee_pose_publisher (uc efektorun tabana gore konumu)
   7. (istege bagli) RViz
 
@@ -88,6 +88,15 @@ def generate_launch_description():
                    '--param-file', controllers_file],
         output='screen')
 
+    gripper_controller = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['gripper_controller',
+                   '--controller-manager', '/controller_manager',
+                   '--controller-manager-timeout', '60',
+                   '--param-file', controllers_file],
+        output='screen')
+
     ee_pose_publisher = Node(
         package='ra4_control',
         executable='ee_pose_publisher',
@@ -118,4 +127,6 @@ def generate_launch_description():
                                            on_exit=[joint_state_broadcaster])),
         RegisterEventHandler(OnProcessExit(target_action=joint_state_broadcaster,
                                            on_exit=[arm_controller])),
+        RegisterEventHandler(OnProcessExit(target_action=arm_controller,
+                                           on_exit=[gripper_controller])),
     ])

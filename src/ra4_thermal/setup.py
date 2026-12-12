@@ -20,7 +20,7 @@ setup(
     zip_safe=True,
     maintainer='Aslinur Topcu',
     maintainer_email='aslinur@example.com',
-    description='RA4 icin sanal sicaklik sensoru, sicaklik refleksi karar mekanizmasi ve degerlendirme',
+    description='RA4 tutucu kol icin sanal sicaklik sensoru, sicaklik refleksi, nesne tasima, panel ve degerlendirme',
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={
@@ -28,6 +28,8 @@ setup(
             'virtual_thermo_sensor = ra4_thermal.virtual_thermo_sensor:main',
             'thermal_reflex = ra4_thermal.thermal_reflex:main',
             'thermal_eval = ra4_thermal.thermal_eval:main',
+            'object_carrier = ra4_thermal.object_carrier:main',
+            'thermal_visualizer = ra4_thermal.thermal_visualizer:main',
             'thermal_summary = ra4_thermal.thermal_eval:summarize',
             'make_scene = ra4_thermal.thermal_eval:make_scene',
         ],

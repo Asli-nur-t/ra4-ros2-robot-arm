@@ -5,39 +5,55 @@ import random
 
 import pytest
 
-from ra4_thermal.thermal_core import (ProbeHeights, ProbeMonitor, HysteresisClassifier,
-                                      Kalman1D, SensorModel, ThermalObject, generate_scene,
-                                      load_scene, plan_joint_targets, save_scene,
-                                      scene_from_dict, surface_distance)
+from ra4_thermal.thermal_core import (CLASS_TEMPERATURE_RANGES, DEFAULT_COUNTS, LABELS,
+                                      REFLEX_LABELS, ZONES, Kalman1D, LevelClassifier,
+                                      MotionHeights, ProbeMonitor, SensorModel, ThermalObject,
+                                      generate_scene, load_gripper, load_scene,
+                                      object_center_offset, plain_level, plan_object_targets,
+                                      plan_place_targets, save_scene, scene_from_dict,
+                                      surface_distance)
 
 HERE = os.path.dirname(__file__)
 GEOMETRY = os.path.join(HERE, '..', '..', 'ra4_description', 'config', 'geometry.yaml')
 DEFAULT_SCENE = os.path.join(HERE, '..', 'config', 'scene_default.yaml')
 
 
-def _obj(temp=80.0, label='hot', x=0.4, y=0.0):
-    return ThermalObject('obj_1', x, y, 0.035, 0.08, temp, label)
+def _obj(temp=80.0, label='very_hot', x=0.4, y=0.0, z0=0.0):
+    return ThermalObject('obj_1', x, y, 0.025, 0.07, temp, label, z0)
+
+
+@pytest.fixture(scope='module')
+def geom():
+    from ra4_control.kinematics import load_geometry
+    return load_geometry(GEOMETRY)
+
+
+@pytest.fixture(scope='module')
+def grip():
+    return load_gripper(GEOMETRY)
 
 
 # ------------------------------------------------------------ sensor modeli
 def test_surface_distance_cylinder():
     o = _obj()
-    assert surface_distance((0.4, 0.0, 0.10), o) == pytest.approx(0.02)       # tepeden
-    assert surface_distance((0.4 + 0.035 + 0.05, 0.0, 0.04), o) == pytest.approx(0.05)  # yandan
-    assert surface_distance((0.4, 0.0, 0.04), o) == 0.0                        # icinde
+    assert surface_distance((0.4, 0.0, 0.09), o) == pytest.approx(0.02)        # tepeden
+    assert surface_distance((0.4 + 0.025 + 0.05, 0.0, 0.04), o) == pytest.approx(0.05)
+    assert surface_distance((0.4, 0.0, 0.04), o) == 0.0                         # icinde
+    raised = _obj(z0=0.004)                                                     # plaka ustunde
+    assert surface_distance((0.4, 0.0, 0.094), raised) == pytest.approx(0.02)
 
 
 def test_sensor_invalid_outside_range():
     m = SensorModel(detection_range=0.12, decay_length=0.06, noise_std=0.0)
     o = _obj()
-    assert m.true_reading((0.4, 0.0, 0.08 + 0.13), [o], 22.0) is None
-    assert m.true_reading((0.4, 0.0, 0.08 + 0.11), [o], 22.0) is not None
+    assert m.true_reading((0.4, 0.0, 0.07 + 0.13), [o], 22.0) is None
+    assert m.true_reading((0.4, 0.0, 0.07 + 0.11), [o], 22.0) is not None
 
 
 def test_sensor_monotonic_with_distance():
     m = SensorModel(noise_std=0.0)
     o = _obj(temp=80.0)
-    readings = [m.true_reading((0.4, 0.0, 0.08 + d), [o], 22.0) for d in (0.10, 0.06, 0.02, 0.0)]
+    readings = [m.true_reading((0.4, 0.0, 0.07 + d), [o], 22.0) for d in (0.10, 0.06, 0.02, 0.0)]
     assert readings == sorted(readings)
     assert readings[-1] == pytest.approx(80.0)
 
@@ -46,7 +62,7 @@ def test_sensor_noise_statistics():
     m = SensorModel(noise_std=1.0)
     o = _obj(temp=30.0, label='warm')
     rng = random.Random(1)
-    p = (0.4, 0.0, 0.10)
+    p = (0.4, 0.0, 0.09)
     true = m.true_reading(p, [o], 22.0)
     xs = [m.measure(p, [o], 22.0, rng) - true for _ in range(5000)]
     mean = sum(xs) / len(xs)
@@ -54,7 +70,7 @@ def test_sensor_noise_statistics():
     assert abs(mean) < 0.05 and abs(std - 1.0) < 0.05
 
 
-# ------------------------------------------------------------ filtre ve histerezis
+# ------------------------------------------------------------ filtre ve kademeler
 def test_kalman_reduces_noise():
     k = Kalman1D(process_var=0.05, measurement_var=1.0)
     rng = random.Random(2)
@@ -63,79 +79,121 @@ def test_kalman_reduces_noise():
     assert std < 0.4
 
 
-def test_hysteresis_needs_confirmation_and_has_band():
-    c = HysteresisClassifier(confirm=3)
-    assert [c.update(t) for t in (46, 46)] == ['normal', 'normal']   # 2 olcum yetmez
-    assert c.update(46) == 'hot'                                      # 3. olcumde gecer
-    assert c.update(43) == 'hot'                                      # 42-45 bandinda kalir
-    assert [c.update(41) for _ in range(3)][-1] == 'normal'
+def test_plain_levels():
+    assert [LABELS[plain_level(t)] for t in (-5, 10, 25, 45, 70)] == list(LABELS)
 
 
-def test_hysteresis_rejects_bad_thresholds():
+def test_level_classifier_hysteresis_and_confirmation():
+    c = LevelClassifier(confirm=3, hysteresis=1.5)
+    assert c.update(30.0) == 'warm'
+    assert [c.update(38.5) for _ in range(5)][-1] == 'warm'   # sinirin 1.5 C otesine gecmedi
+    assert [c.update(40.0) for _ in range(2)] == ['warm', 'warm']
+    assert c.update(40.0) == 'hot'                             # 3. onayli olcum
+    assert [c.update(37.5) for _ in range(5)][-1] == 'hot'     # 38 - 1.5 = 36.5 alti degil
+    assert [c.update(36.0) for _ in range(3)][-1] == 'warm'
+
+
+def test_level_classifier_rejects_bad_config():
     with pytest.raises(ValueError):
-        HysteresisClassifier(hot_on=40, hot_off=42)
+        LevelClassifier(boundaries=(5, 18, 38))
+    with pytest.raises(ValueError):
+        LevelClassifier(hysteresis=8.0)
 
 
 # ------------------------------------------------------------ uctan uca karar (cevrimdisi)
-def _simulate_probe(obj, rng, noise=1.0, descent_s=5.0, rate=20.0, heights=ProbeHeights()):
-    """Uc efektor nesnenin uzerinden asagi inerken ProbeMonitor'un kararini dondurur."""
+def _simulate_probe(obj, rng, noise=1.0, descent_s=5.0, rate=20.0, h=MotionHeights()):
+    """Sensor nesnenin uzerinden asagi inerken ProbeMonitor'un kararini dondurur."""
     sensor = SensorModel(noise_std=noise)
-    mon = ProbeMonitor(Kalman1D(0.5, max(noise, 0.3) ** 2), HysteresisClassifier(), 20)
+    mon = ProbeMonitor(Kalman1D(0.5, max(noise, 0.3) ** 2), LevelClassifier(), 20)
     n = int(descent_s * rate)
     for i in range(n + 1):
-        d = heights.approach + (heights.probe - heights.approach) * i / n
+        d = h.approach + (h.probe - h.approach) * i / n
         z = sensor.measure((obj.x, obj.y, obj.top_z + d), [obj], 22.0, rng)
         dec = mon.add(z, at_bottom=False)
         if dec:
             return dec, d
     for _ in range(200):
-        z = sensor.measure((obj.x, obj.y, obj.top_z + heights.probe), [obj], 22.0, rng)
+        z = sensor.measure((obj.x, obj.y, obj.top_z + h.probe), [obj], 22.0, rng)
         dec = mon.add(z, at_bottom=True)
         if dec:
-            return dec, heights.probe
-    return None, heights.probe
+            return dec, h.probe
+    return None, h.probe
 
 
-@pytest.mark.parametrize('label', ['hot', 'cold', 'warm'])
+@pytest.mark.parametrize('label', LABELS)
 def test_offline_classification_accuracy(label):
-    from ra4_thermal.thermal_core import CLASS_TEMPERATURE_RANGES
     rng = random.Random(42)
     lo, hi = CLASS_TEMPERATURE_RANGES[label]
-    correct = 0
-    for _ in range(300):
-        o = _obj(temp=rng.uniform(lo, hi), label=label)
-        dec, _ = _simulate_probe(o, rng)
-        correct += dec == label
+    correct = sum(_simulate_probe(_obj(temp=rng.uniform(lo, hi), label=label), rng)[0] == label
+                  for _ in range(300))
     assert correct == 300
 
 
-def test_hotter_object_triggers_reflex_earlier():
+def test_reflex_happens_during_descent_and_earlier_when_hotter():
     rng = random.Random(3)
-    _, d_hot = _simulate_probe(_obj(temp=95.0), rng, noise=0.0)
-    _, d_warmish = _simulate_probe(_obj(temp=70.0), rng, noise=0.0)
-    assert d_hot > d_warmish   # daha sicak -> daha uzaktan geri cekilir
+    dec95, d95 = _simulate_probe(_obj(temp=95.0), rng, noise=0.0)
+    dec72, d72 = _simulate_probe(_obj(temp=72.0), rng, noise=0.0)
+    assert dec95 == dec72 == 'very_hot'
+    assert d95 > d72 > MotionHeights().probe     # olcum yuksekligine inmeden refleks
+
+
+def test_graspable_classes_not_triggered_early():
+    rng = random.Random(4)
+    for label in ('cold', 'warm', 'hot'):
+        lo, hi = CLASS_TEMPERATURE_RANGES[label]
+        dec, d = _simulate_probe(_obj(temp=(lo + hi) / 2, label=label), rng, noise=0.0)
+        assert dec == label and d == MotionHeights().probe
 
 
 def test_robust_to_double_noise():
     rng = random.Random(5)
-    ok = sum(_simulate_probe(_obj(temp=32.0, label='warm'), rng, noise=2.0)[0] == 'warm'
-             for _ in range(200))
-    assert ok >= 198
+    for label in LABELS:
+        lo, hi = CLASS_TEMPERATURE_RANGES[label]
+        ok = sum(_simulate_probe(_obj(temp=rng.uniform(lo, hi), label=label), rng,
+                                 noise=2.0)[0] == label for _ in range(100))
+        assert ok >= 97, label
+
+
+# ------------------------------------------------------------ planlama
+def test_default_scene_plans_and_zones_reachable(geom, grip):
+    s = load_scene(DEFAULT_SCENE)
+    counts = {lab: [o.label for o in s.objects].count(lab) for lab in LABELS}
+    assert counts['very_hot'] >= 2 and counts['very_cold'] >= 2 and counts['warm'] >= 2
+    for o in s.objects:
+        plan_object_targets(o, geom, grip)
+    for z in ZONES.values():
+        for i in range(3):
+            plan_place_targets(z.slot(i), z, 0.07, geom, grip)
+
+
+def test_grasp_closes_on_object(grip):
+    s = grip.close_command(0.025, squeeze=0.0)
+    inner_face = grip.open_half_gap - s - grip.finger_thickness / 2
+    assert inner_face == pytest.approx(0.025)
+
+
+def test_center_offset_below_tcp():
+    assert object_center_offset(_obj(), MotionHeights()) == pytest.approx(0.007)
+
+
+def test_zone_slots_separated():
+    for z in ZONES.values():
+        pts = [z.slot(i) for i in range(3)]
+        for i in range(3):
+            for j in range(i + 1, 3):
+                assert math.dist(pts[i], pts[j]) >= 0.05
 
 
 # ------------------------------------------------------------ senaryo
-def test_generated_scene_valid_and_reachable():
-    from ra4_control.kinematics import load_geometry
-    geom = load_geometry(GEOMETRY)
+def test_generated_scene_valid_and_reachable(geom, grip):
     for seed in range(1, 21):
         s = generate_scene(seed)
-        assert [o.label for o in s.objects].count('hot') == 2
-        assert [o.label for o in s.objects].count('cold') == 2
-        assert [o.label for o in s.objects].count('warm') == 2
+        assert len(s.objects) == sum(DEFAULT_COUNTS.values())
         for i, a in enumerate(s.objects):
-            plan_joint_targets(a, geom)                    # ValueError atmamali
+            assert abs(math.degrees(math.atan2(a.y, a.x))) <= 95.0
+            plan_object_targets(a, geom, grip)
             for b in s.objects[i + 1:]:
-                assert math.hypot(a.x - b.x, a.y - b.y) >= 0.20
+                assert math.hypot(a.x - b.x, a.y - b.y) >= 0.17
 
 
 def test_generate_is_deterministic():
@@ -148,12 +206,11 @@ def test_scene_roundtrip(tmp_path):
     p = tmp_path / 'scene.yaml'
     save_scene(s, str(p))
     s2 = load_scene(str(p))
-    assert s2.name == s.name and len(s2.objects) == 6 and s2.seed == 3
+    assert s2.name == s.name and len(s2.objects) == len(s.objects) and s2.seed == 3
 
 
-def test_default_scene_loads():
-    s = load_scene(DEFAULT_SCENE)
-    assert len(s.objects) >= 6
+def test_reflex_labels():
+    assert REFLEX_LABELS == {'very_cold', 'very_hot'}
 
 
 @pytest.mark.parametrize('bad', [

@@ -9,6 +9,9 @@ controller_manager:
     arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
+    gripper_controller:
+      type: position_controllers/JointGroupPositionController
+
 # Eklem hedefleri radyan cinsindendir (tum eklemler doner).
 # Komut yollari:
 #   action: /arm_controller/follow_joint_trajectory  (control_msgs/action/FollowJointTrajectory)
@@ -29,3 +32,11 @@ arm_controller:
     constraints:
       stopped_velocity_tolerance: 0.02
       goal_time: 0.0
+
+# Tutucu (final projesi): iki parmak, metre cinsinden iceri kapanma (0 = tam acik)
+# Komut: /gripper_controller/commands (std_msgs/msg/Float64MultiArray), [sol, sag]
+gripper_controller:
+  ros__parameters:
+    joints:
+      - finger_left_joint
+      - finger_right_joint

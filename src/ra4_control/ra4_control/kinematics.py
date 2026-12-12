@@ -151,12 +151,23 @@ def within_limits(q: Sequence[float], geom: Geometry) -> bool:
     return all(geom.lower[i] <= float(q[i]) <= geom.upper[i] for i in range(NUM_JOINTS))
 
 
+def tool_point(q: Sequence[float], geom: Geometry, offset: float = 0.0) -> np.ndarray:
+    """tool0'dan arac ekseni (+z) boyunca 'offset' kadar ilerideki noktanin konumu.
+
+    Ornek: offset = tutucunun TCP mesafesi -> parmaklarin arasindaki tutma noktasi.
+    """
+    T = forward_kinematics(q, geom)
+    return T[:3, 3] + offset * T[:3, 2]
+
+
 def inverse_kinematics(x: float, y: float, z: float, phi: float, geom: Geometry,
-                       prefer_positive_elbow: bool = True) -> np.ndarray:
+                       prefer_positive_elbow: bool = True, tool_offset: float = 0.0) -> np.ndarray:
     """Ters kinematik (vize sonrasi eklendi).
 
-    Hedef: uc efektor konumu (x, y, z) ve arac acisi phi = q2 + q3 + q4
+    Hedef: arac noktasi (x, y, z) ve arac acisi phi = q2 + q3 + q4
     (kol duzleminde +z ekseninden olculur; phi = pi -> arac dik asagi bakar).
+    tool_offset > 0 ise hedef tool0 degil, arac ekseninde tool0'dan tool_offset kadar
+    ilerideki noktadir (ornegin tutucunun TCP'si): l4 yerine l4 + tool_offset kullanilir.
 
         q1 = atan2(y, x)
         r  = sqrt(x^2 + y^2)
@@ -171,10 +182,13 @@ def inverse_kinematics(x: float, y: float, z: float, phi: float, geom: Geometry,
     vals = (x, y, z, phi)
     if not all(math.isfinite(float(v)) for v in vals):
         raise ValueError('IK hedefi sonlu sayi olmali')
+    if not 0.0 <= tool_offset <= 0.5:
+        raise ValueError('tool_offset 0..0.5 m olmali')
+    l4 = geom.l4 + tool_offset
     r = math.hypot(x, y)
     q1 = math.atan2(y, x) if r > 1e-9 else 0.0
-    u = r - geom.l4 * math.sin(phi)
-    v = z - geom.h0 - geom.h1 - geom.l4 * math.cos(phi)
+    u = r - l4 * math.sin(phi)
+    v = z - geom.h0 - geom.h1 - l4 * math.cos(phi)
     c3 = (u * u + v * v - geom.l2 ** 2 - geom.l3 ** 2) / (2.0 * geom.l2 * geom.l3)
     if c3 > 1.0 + 1e-9 or c3 < -1.0 - 1e-9:
         raise ValueError(f'Hedef erisim disinda: ({x:.3f}, {y:.3f}, {z:.3f})')

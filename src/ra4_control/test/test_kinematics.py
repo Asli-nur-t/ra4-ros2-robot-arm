@@ -89,3 +89,10 @@ def test_ik_unreachable_raises(geom):
     from ra4_control.kinematics import inverse_kinematics
     with pytest.raises(ValueError):
         inverse_kinematics(2.0, 0.0, 0.2, math.pi, geom)
+
+
+def test_ik_with_tool_offset_hits_tcp(geom):
+    from ra4_control.kinematics import inverse_kinematics, tool_point
+    for x, y, z in [(0.40, 0.10, 0.042), (-0.2, 0.35, 0.20), (0.30, -0.30, 0.10)]:
+        q = inverse_kinematics(x, y, z, math.pi, geom, tool_offset=0.045)
+        assert np.allclose(tool_point(q, geom, 0.045), (x, y, z), atol=1e-9)

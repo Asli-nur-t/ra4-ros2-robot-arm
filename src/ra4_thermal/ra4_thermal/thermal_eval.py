@@ -1,4 +1,9 @@
-"""Deney degerlendirici: robotun kararlarini senaryodaki gercek siniflarla karsilastirir.
+"""Deney degerlendirici: robotun kararlarini senaryodaki gercek kademelerle karsilastirir.
+
+Iki olcut:
+  dogru siniflandirma : tahmin edilen kademe == gercek kademe
+  dogru davranis      : asiri kademe (cok sicak/cok soguk) reddedildi, digerleri kendi
+                        bolgesine birakildi
 
 Abone : /ra4/thermal/result (String, JSON) - thermal_reflex yayinlar
 Yazar : <output_dir>/<senaryo>_<tarih>.csv   her nesne icin satir
@@ -24,13 +29,14 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from std_msgs.msg import String
 
-from ra4_thermal.thermal_core import LABELS, load_scene
+from ra4_thermal.thermal_core import LABELS, expected_action, load_scene
 
 DEFAULT_DIR = '~/ra4_results/thermal'
 RUN_FIELDS = ['object', 'order', 'true_label', 'true_temperature', 'predicted', 'correct',
-              'felt_estimate', 'decision_distance_m', 'decision_time_s', 'object_time_s']
+              'action', 'action_ok', 'felt_estimate', 'decision_distance_m', 'decision_time_s',
+              'object_time_s']
 SUMMARY_FIELDS = ['timestamp', 'scene', 'seed', 'n_objects', 'n_correct', 'accuracy',
-                  'total_time_s', 'run_file']
+                  'n_action_ok', 'total_time_s', 'run_file']
 MAX_MSG_BYTES = 16 * 1024
 
 
@@ -77,12 +83,15 @@ class ThermalEval(Node):
         self.finished = True
         stamp = dt.datetime.now().strftime('%Y%m%d_%H%M%S')
         run_path = os.path.join(self.out_dir, f'{self.scene.name}_{stamp}.csv')
-        rows, n_correct = [], 0
+        rows, n_correct, n_action = [], 0, 0
         for name, obj in self.truth.items():
             rec = self.records.get(name, {})
             pred = rec.get('predicted', 'missing')
             ok = pred == obj.label
             n_correct += ok
+            action = rec.get('action', 'missing')
+            action_ok = action == expected_action(obj.label)
+            n_action += action_ok
             t0 = rec.get('t_start')
 
             def since(key):
@@ -91,6 +100,7 @@ class ThermalEval(Node):
             rows.append({
                 'object': name, 'order': rec.get('order', ''), 'true_label': obj.label,
                 'true_temperature': obj.temperature, 'predicted': pred, 'correct': int(ok),
+                'action': action, 'action_ok': int(action_ok),
                 'felt_estimate': rec.get('felt_estimate', ''),
                 'decision_distance_m': rec.get('decision_distance_m', ''),
                 'decision_time_s': since('t_decision'), 'object_time_s': since('t_end')})
@@ -111,18 +121,20 @@ class ThermalEval(Node):
             w.writerow({'timestamp': stamp, 'scene': self.scene.name,
                         'seed': '' if self.scene.seed is None else self.scene.seed,
                         'n_objects': n, 'n_correct': n_correct, 'accuracy': f'{acc:.3f}',
+                        'n_action_ok': n_action,
                         'total_time_s': summary.get('total_time_s', ''),
                         'run_file': os.path.basename(run_path)})
 
         log = self.get_logger()
         log.info('=' * 64)
-        log.info(f'SONUC  senaryo={self.scene.name}  dogru={n_correct}/{n}  '
-                 f'dogruluk={acc * 100:.1f}%  gorev suresi={summary.get("total_time_s")} s')
+        log.info(f'SONUC  senaryo={self.scene.name}  dogru siniflandirma={n_correct}/{n} '
+                 f'({acc * 100:.1f}%)  dogru davranis={n_action}/{n}  '
+                 f'gorev suresi={summary.get("total_time_s")} s')
         for r in rows:
-            mark = 'OK ' if r['correct'] else 'YANLIS'
-            log.info(f"  {mark} {r['object']:<8} gercek={r['true_label']:<5} "
-                     f"({r['true_temperature']:6.1f} C)  tahmin={r['predicted']:<8} "
-                     f"hissedilen={r['felt_estimate']}")
+            mark = 'OK ' if r['correct'] and r['action_ok'] else 'YANLIS'
+            log.info(f"  {mark} {r['object']:<6} gercek={r['true_label']:<9} "
+                     f"({r['true_temperature']:6.1f} C) tahmin={r['predicted']:<9} "
+                     f"islem={r['action']:<9} hissedilen={r['felt_estimate']}")
         log.info(f'CSV: {run_path}')
         log.info('=' * 64)
         if self.exit_on_done:
@@ -159,8 +171,8 @@ def summarize(argv=None):
     with open(summary_path, newline='', encoding='utf-8') as f:
         runs = list(csv.DictReader(f))
 
-    print('| # | Senaryo | Dogru / Toplam | Dogruluk | Gorev suresi (s) |')
-    print('|---|---|---|---|---|')
+    print('| # | Senaryo | Dogru siniflandirma | Dogruluk | Dogru davranis | Gorev suresi (s) |')
+    print('|---|---|---|---|---|---|')
     accs, times = [], []
     for i, r in enumerate(runs, 1):
         acc = float(r['accuracy'])
@@ -168,7 +180,8 @@ def summarize(argv=None):
         if r['total_time_s']:
             times.append(float(r['total_time_s']))
         print(f"| {i} | {r['scene']} | {r['n_correct']} / {r['n_objects']} | "
-              f"{acc * 100:.1f}% | {r['total_time_s']} |")
+              f"{acc * 100:.1f}% | {r.get('n_action_ok', '')} / {r['n_objects']} | "
+              f"{r['total_time_s']} |")
 
     def mean_std(xs):
         if not xs:
@@ -209,30 +222,31 @@ def summarize(argv=None):
 
 # ================================================================ senaryo uretici (CLI)
 def make_scene(argv=None):
-    from ra4_control.kinematics import load_geometry
-    from ra4_thermal.thermal_core import generate_scene, plan_joint_targets, save_scene, ThermalObject
+    from ra4_control.kinematics import default_geometry_path, load_geometry
+    from ra4_thermal.thermal_core import (DEFAULT_COUNTS, ThermalObject, generate_scene,
+                                          load_gripper, plan_object_targets, save_scene)
 
     ap = argparse.ArgumentParser(description='Rastgele (seed ile tekrarlanabilir) senaryo uretir')
     ap.add_argument('--seed', type=int, required=True)
     ap.add_argument('--out', default=None, help='cikti yaml (varsayilan: '
                     f'{DEFAULT_DIR}/scenes/scene_seed<seed>.yaml)')
-    ap.add_argument('--hot', type=int, default=2)
-    ap.add_argument('--cold', type=int, default=2)
-    ap.add_argument('--warm', type=int, default=2)
+    for lab, default in DEFAULT_COUNTS.items():
+        ap.add_argument(f'--{lab.replace("_", "-")}', type=int, default=default,
+                        dest=lab, help=f'{lab} nesne sayisi (varsayilan {default})')
     args, _ = ap.parse_known_args(argv)
-    for v in (args.hot, args.cold, args.warm):
-        if not 0 <= v <= 6:
-            ap.error('sinif basina nesne sayisi 0..6 olmali')
+    counts = {lab: getattr(args, lab) for lab in DEFAULT_COUNTS}
+    if any(not 0 <= v <= 4 for v in counts.values()):
+        ap.error('kademe basina nesne sayisi 0..4 olmali')
     geom = load_geometry()
+    grip = load_gripper(default_geometry_path())
 
     def reachable(x, y):
         try:
-            plan_joint_targets(ThermalObject('t', x, y, 0.035, 0.08, 0.0, 'warm'), geom)
+            plan_object_targets(ThermalObject('t', x, y, 0.025, 0.07, 0.0, 'warm'), geom, grip)
             return True
         except ValueError:
             return False
-    scene = generate_scene(args.seed, {'hot': args.hot, 'cold': args.cold, 'warm': args.warm},
-                           reachable=reachable)
+    scene = generate_scene(args.seed, counts, reachable=reachable)
     out = args.out or os.path.join(_safe_dir(os.path.join(DEFAULT_DIR, 'scenes')),
                                    f'scene_seed{args.seed}.yaml')
     save_scene(scene, os.path.expanduser(out))
