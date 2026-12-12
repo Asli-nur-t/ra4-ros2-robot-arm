@@ -176,7 +176,12 @@ class ThermalReflex(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _alert(self, text: str, level: str = 'info'):
-        getattr(self.get_logger(), level)(text)
+        # rclpy her log cagrisi satirinin seviyesini sabitler; ayni satirdan farkli seviyede
+        # log basilirsa ValueError atar. Bu yuzden her seviye ayri satirda.
+        if level == 'warning':
+            self.get_logger().warning(text)
+        else:
+            self.get_logger().info(text)
         self.pub_alert.publish(String(data=text))
 
     @property

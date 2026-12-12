@@ -269,12 +269,22 @@ konumunu düz kinematikle hesaplayıp nesneyi Gazebo'da `/world/ra4_world/set_po
 parmak–nesne teması nesneyi kaydırıp fırlatabiliyor; canlı demoda güvenilir olması için bu yol
 seçildi. Parmak ve avuçta çarpışma geometrisi yoktur.
 
-### Sıcaklık paneli (`thermal_visualizer`)
+### Sıcaklık kontrol paneli (`thermal_visualizer`)
 
-Ayrı bir pencere: büyük, kademe rengine boyanmış anlık sıcaklık; Kalman tahmini; nesneye mesafe
-(TEMAS / mm / menzil dışı); durum ve tutulan nesne; −20…100 °C renk ölçeği; son 40 s'nin
-sıcaklık–zaman grafiği (ham ölçüm + Kalman, kademe bantları); her nesne için hissedilen sıcaklık,
-kademe, yapılan işlem ve süre tablosu.
+Simülasyonla eşzamanlı çalışan canlı pencere. Tüm göstergeler gelen ROS mesajlarıyla 10 Hz'de
+güncellenir; zaman ekseni simülasyon saatidir, bu yüzden Gazebo duraklatılınca panel de durur.
+
+- **Sensör:** büyük, kademe rengine boyanmış anlık sıcaklık; Kalman tahmini; nesneye mesafe
+  (TEMAS / mm / menzil dışı); −20…100 °C renk ölçeği.
+- **Simülasyon kontrolü:** Duraklat / Devam ve duraklatılmışken 0.1 s adım
+  (`/world/ra4_world/control`, `ros_gz_interfaces/srv/ControlWorld` köprüsüyle); simülasyon saati
+  ve gerçek zaman oranı.
+- **Eklemler:** q1…q4 (derece) ve parmak açıklığı (mm), `/joint_states`'ten.
+- **Üstten canlı görünüm:** kolun izdüşümü, sensörün algılama alanı (12 cm), nesneler (karar
+  rengine boyanır; tutulan nesne tutucuyla birlikte hareket eder) ve üç bırakma bölgesi.
+- **Grafik:** son 40 s'nin sıcaklık–zaman grafiği (ham ölçüm + Kalman, kademe bantları).
+- **Tablo:** her nesne için hissedilen sıcaklık, kademe, yapılan işlem ve süre; işlenen nesne
+  vurgulanır.
 
 ### Ortam ve senaryolar
 

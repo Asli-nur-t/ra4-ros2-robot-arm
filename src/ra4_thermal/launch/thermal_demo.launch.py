@@ -4,7 +4,8 @@ Baslatilanlar:
   1. RA4 simulasyonu (ra4_bringup/sim.launch.py; kol + tutucu kontrolculeri)
   2. Senaryodaki nesneler (hepsi ayni gri renkte: sicaklik gozle anlasilmaz) ve robotun
      arkasindaki uc birakma plakasi (SOGUK mavi, ILIK yesil, SICAK turuncu)
-  3. /world/ra4_world/set_pose servis koprusu (tutulan nesneyi tasimak icin)
+  3. /world/ra4_world/set_pose ve /control servis kopruleri (tutulan nesneyi tasimak,
+     panelden duraklat/devam icin)
   4. virtual_thermo_sensor, thermal_reflex, object_carrier, thermal_eval node'lari
   5. Sicaklik paneli (thermal_visualizer) ve istege bagli RViz
 
@@ -112,7 +113,8 @@ def _setup(context):
     common = [params_file, {'scene_file': scene_file}]
     actions += [
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='set_pose_bridge',
-             arguments=[f'/world/{WORLD}/set_pose@ros_gz_interfaces/srv/SetEntityPose'],
+             arguments=[f'/world/{WORLD}/set_pose@ros_gz_interfaces/srv/SetEntityPose',
+                        f'/world/{WORLD}/control@ros_gz_interfaces/srv/ControlWorld'],
              output='screen'),
         Node(package='ra4_thermal', executable='virtual_thermo_sensor',
              parameters=common + [{'seed': seed if seed > 0 else -1}], output='screen'),
