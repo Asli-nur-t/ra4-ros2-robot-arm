@@ -1,4 +1,4 @@
-# colcon ciktilari
+# colcon calisma alani ciktilari
 build/
 install/
 log/
@@ -8,10 +8,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# fk_eval sonuclari (rapora eklemek istersen ayri bir klasore kopyala)
-ra4_results/
-
-# editor
-.vscode/
-.idea/
-*.swp
+# Yerel ayar ve gizli bilgiler
+.env
+*.env
