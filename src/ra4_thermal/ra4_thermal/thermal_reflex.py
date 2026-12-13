@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import rclpy
@@ -48,10 +48,10 @@ from visualization_msgs.msg import Marker, MarkerArray
 from ra4_control.kinematics import (JOINT_NAMES, default_geometry_path, load_geometry,
                                     tool_point, validate_joints)
 from ra4_thermal.object_poses import ObjectPoseTracker
-from ra4_thermal.thermal_core import (LABELS_TR, ZONES, Kalman1D, LevelClassifier,
-                                      MotionHeights, ProbeMonitor, ThermalObject, load_gripper,
-                                      load_scene, object_center_offset, plan_object_targets,
-                                      plan_place_targets, surface_distance)
+from ra4_thermal.thermal_core import (GRIP_STYLES, LABELS_TR, ZONES, Kalman1D, LevelClassifier,
+                                      MotionHeights, ProbeMonitor, ThermalObject, jaw_ramp,
+                                      jaw_shake, load_gripper, load_scene, object_center_offset,
+                                      plan_object_targets, plan_place_targets, surface_distance)
 
 ACTION_NAME = '/arm_controller/follow_joint_trajectory'
 HOME = (0.0, 0.0, 0.0, 0.0)
@@ -72,6 +72,7 @@ class Target:
     action: str = ''
     record: dict = field(default_factory=dict)
     place: dict | None = None
+    heights: MotionHeights | None = None   # kademeye gore tutma yuksekligi
 
 
 class ThermalReflex(Node):
@@ -86,7 +87,7 @@ class ThermalReflex(Node):
         self.heights = MotionHeights(
             approach=p('approach_height', 0.16, 0.13, 0.30),
             probe=p('probe_height', 0.02, 0.008, 0.08),
-            grasp_ratio=p('grasp_ratio', 0.6, 0.3, 0.9),
+            grasp_ratio=p('grasp_ratio', 0.5, 0.3, 0.9),
             transport_z=p('transport_z', 0.23, 0.15, 0.30),
             retreat=p('retreat_height', 0.25, 0.15, 0.35),
             retreat_back=p('retreat_back', 0.12, 0.0, 0.25))
@@ -156,6 +157,8 @@ class ThermalReflex(Node):
         self.descent_done = False
         self.bottom_t = 0.0
         self.grip_cmd: float | None = None
+        self._jaw_seq: list = []        # (mutlak zaman, aci): kolla es zamanli cene hareketi
+        self.gesture = 'open'           # panelde gosterilen kiskac hareketi
         self.held: str | None = None
         self._steps: list = []
         self._on_complete = None
@@ -242,7 +245,7 @@ class ThermalReflex(Node):
 
     def _set_gripper(self, s: float) -> bool:
         """Cene kapanma komutu (rad, 0 = acik). Komut degistiyse True (beklemek gerekir)."""
-        s = min(max(float(s), 0.0), self.grip.jaw_travel)
+        s = min(max(float(s), self.grip.jaw_wide_open), self.grip.jaw_travel)
         changed = self.grip_cmd is None or abs(s - self.grip_cmd) > 1e-6
         self.grip_cmd = s
         self.pub_grip.publish(Float64MultiArray(data=[s, s]))
@@ -270,10 +273,22 @@ class ThermalReflex(Node):
         if kind == 'move':
             self._send(args[0], lambda ok: self._step_done(tok, ok))
         elif kind == 'grip':
-            if self._set_gripper(args[0]):
-                self._wait_until = (self._now() + self.gripper_time, tok)
+            # ('grip', aci) ya da ('grip', aci, sure): sure > 0 ise cene yavasca kapanir/acilir
+            self._jaw_seq = []
+            target = float(args[0])
+            duration = float(args[1]) if len(args) > 1 else None
+            if duration and self.grip_cmd is not None and abs(target - self.grip_cmd) > 1e-6:
+                self._play_jaw(jaw_ramp(self.grip_cmd, target, duration))
+                self._wait_until = (self._now() + duration + 0.3, tok)
+            elif self._set_gripper(target):
+                wait = self.gripper_time if duration is None else 0.4
+                self._wait_until = (self._now() + wait, tok)
             else:
                 self._step_done(tok)
+        elif kind == 'jaw':
+            # cene dizisini baslatip hemen sonraki adima gec (kol hareketiyle es zamanli)
+            self._play_jaw(args[0])
+            self._step_done(tok)
         elif kind == 'wait':
             self._wait_until = (self._now() + float(args[0]), tok)
         elif kind == 'attach':
@@ -289,6 +304,10 @@ class ThermalReflex(Node):
             self._step_done(tok)
         else:
             raise ValueError(f'bilinmeyen adim: {kind}')
+
+    def _play_jaw(self, points):
+        now = self._now()
+        self._jaw_seq = sorted((now + float(dt), float(v)) for dt, v in points)
 
     def _step_done(self, tok, ok=True):
         if tok != self._step_token:
@@ -322,6 +341,7 @@ class ThermalReflex(Node):
         self._enter('APPROACH')
 
     def _enter_approach(self):
+        self.gesture = 'open'
         q = self.current.plan['approach']
         self._run([('grip', 0.0), ('move', [(q, self._move_time(q))])],
                   lambda: self._enter('PROBE'))
@@ -375,9 +395,14 @@ class ThermalReflex(Node):
             self._enter('NO_READING')
 
     def _enter_hot_reflex(self):
+        # El yanar gibi: ceneler aninda ardina kadar acilir, kol hizla cekilir, sonra ceneler
+        # iki kez silkelenir.
         q = self.current.plan['retreat']
         t1 = self.reflex_time_hot
-        self._run([('move', [(q, t1), (q, t1 + self.hot_hold_time)])],
+        w = self.grip.jaw_wide_open
+        seq = [(0.0, w)] + jaw_shake(t1 + 0.1, w, 0.0, 2, 0.2) + [(t1 + self.hot_hold_time, 0.0)]
+        self.gesture = 'flinch'
+        self._run([('jaw', seq), ('move', [(q, t1), (q, t1 + self.hot_hold_time)])],
                   lambda: self._finish('very_hot', 'rejected'))
 
     def _enter_cold_reflex(self):
@@ -393,16 +418,30 @@ class ThermalReflex(Node):
             if all(self.geom.lower[k] <= q_s[k] <= self.geom.upper[k] for k in range(4)):
                 pts.append((q_s, t))
         pts.append((q, t + half))
-        self._run([('move', pts)], lambda: self._finish('very_cold', 'rejected'))
+        # Usuyen el gibi: cekilirken ceneler yumruk olur, titreme boyunca takirdar, sonra acilir.
+        fist = self.grip.jaw_travel
+        seq = jaw_ramp(0.0, fist, min(0.8, self.reflex_time_cold))
+        seq += jaw_shake(self.reflex_time_cold, fist - 0.3, fist, self.shiver_count, half)
+        seq.append((t + half, 0.0))
+        self.gesture = 'clench'
+        self._run([('jaw', seq), ('move', pts)], lambda: self._finish('very_cold', 'rejected'))
 
     def _enter_grasp(self):
         t = self.current
         obj = self._obj(t.name)
+        style = GRIP_STYLES[t.status]
+        t.heights = replace(self.heights, grasp_ratio=style.grasp_ratio)
+        try:
+            plan = plan_object_targets(obj, self.geom, self.grip, t.heights)
+        except ValueError as exc:
+            self.get_logger().warning(f'{t.name}: kademe tutusu ulasilamiyor ({exc}), normal tutus')
+            plan, t.heights = t.plan, self.heights
+        self.gesture = f'grip_{t.status}'
         self._run([
-            ('move', [(t.plan['grasp'], self.grasp_descend_time)]),
-            ('grip', self.grip.close_command(obj.radius)),
-            ('attach', t.name, object_center_offset(obj, self.heights)),
-            ('move', [(t.plan['lift'], self.lift_time)]),
+            ('move', [(plan['grasp'], self.grasp_descend_time)]),
+            ('grip', self.grip.close_command(obj.radius), style.close_time),
+            ('attach', t.name, object_center_offset(obj, t.heights)),
+            ('move', [(plan['lift'], self.lift_time / style.carry_speed)]),
         ], lambda: self._enter('TRANSPORT'))
 
     def _enter_transport(self):
@@ -413,25 +452,39 @@ class ThermalReflex(Node):
         obj = self._obj(t.name)
         try:
             t.place = plan_place_targets(zone.slot(slot), zone, obj.height, self.geom,
-                                         self.grip, self.heights)
+                                         self.grip, t.heights or self.heights)
         except ValueError as exc:
             self.get_logger().error(f'Bolge yuvasina ulasilamiyor: {exc}')
             self._finish(t.status, 'unreachable')
             return
         t.record.update({'zone': t.status, 'slot': slot})
         q = t.place['above']
-        self._run([('move', [(q, self._move_time(q))])], lambda: self._enter('PLACE'))
+        speed = GRIP_STYLES[t.status].carry_speed
+        self._run([('move', [(q, max(1.0, self._move_time(q) / speed))])],
+                  lambda: self._enter('PLACE'))
 
     def _enter_place(self):
         t = self.current
-        self._run([
-            ('move', [(t.place['place'], self.place_descend_time)]),
-            ('detach', t.name),
-            ('grip', 0.0),
-            ('move', [(t.place['above'], self.lift_time)]),
-        ], lambda: self._finish(t.status, t.status))
+        style = GRIP_STYLES[t.status]
+        steps = [('move', [(t.place['place'], self.place_descend_time / style.carry_speed)]),
+                 ('detach', t.name)]
+        if style.shake_after_release:
+            # sicak nesneyi birakinca ceneler ardina kadar acilip silkelenir (kalkarken)
+            w = self.grip.jaw_wide_open
+            seq = [(0.0, w)] + jaw_shake(0.3, w, 0.0, 2, 0.2) + [(1.1, 0.0)]
+            steps += [('jaw', seq), ('wait', 0.2)]
+        else:
+            steps.append(('grip', 0.0, style.open_time))
+        steps.append(('move', [(t.place['above'], self.lift_time / style.carry_speed)]))
+
+        def on_released():
+            self.gesture = 'open'
+            self._finish(t.status, t.status)
+        self.gesture = 'shake' if style.shake_after_release else 'release'
+        self._run(steps, on_released)
 
     def _enter_no_reading(self):
+        self.gesture = 'open'
         q = self.current.plan['approach']
         self._run([('move', [(q, max(1.5, self._move_time(q)))])],
                   lambda: self._finish('unknown', 'no_reading'))
@@ -462,6 +515,8 @@ class ThermalReflex(Node):
     def _tick(self):
         now = self._now()
         self._tick_count += 1
+        while self._jaw_seq and self._jaw_seq[0][0] <= now:
+            self._set_gripper(self._jaw_seq.pop(0)[1])
         if self._wait_until is not None and now >= self._wait_until[0]:
             tok = self._wait_until[1]
             self._wait_until = None
@@ -494,6 +549,7 @@ class ThermalReflex(Node):
             'estimate': None if est is None else round(est, 2), 'level': lvl,
             'decided': decided,
             'felt': None if t is None or t.felt is None else round(t.felt, 2),
+            'gesture': self.gesture,
             'done': sum(1 for x in self.targets if x.action), 'total': len(self.targets)})))
 
     def _marker(self, ns, mid, mtype, stamp):

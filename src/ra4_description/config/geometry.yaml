@@ -51,7 +51,8 @@ gripper:         # kiskac (final projesi), tool0'a sabit avuc + iki mafsalli cen
   jaw_thickness: 0.007
   jaw_width: 0.018
   pad_thickness: 0.003    # tirnak ucundaki lastik ped
-  jaw_travel: 0.8         # rad; 0 = tam acik, pozitif = kapanma
+  jaw_travel: 0.8         # rad; 0 = normal acik, pozitif = kapanma
+  jaw_wide_open: -0.45    # rad; irkilme/silkeleme icin ardina kadar acik (negatif = disa)
   tcp_offset: 0.052       # tool0 -> tutma noktasi (cene temasi), arac ekseni boyunca
   palm_mass: 0.08
   finger_mass: 0.03

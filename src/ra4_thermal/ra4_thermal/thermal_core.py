@@ -450,6 +450,7 @@ class Gripper:
     jaw_thickness: float = 0.007
     pad_thickness: float = 0.003        # tirnak ucundaki lastik ped
     jaw_travel: float = 0.8             # rad, en fazla kapanma
+    jaw_wide_open: float = -0.45        # rad, ardina kadar acik (irkilme, silkeleme)
 
     @staticmethod
     def _rot(p, a):
@@ -507,11 +508,14 @@ def load_gripper(geometry_path: str) -> Gripper:
                        jaw_hook=_pt(g['jaw_hook'], 'jaw_hook'),
                        jaw_thickness=float(g['jaw_thickness']),
                        pad_thickness=float(g['pad_thickness']),
-                       jaw_travel=float(g['jaw_travel']))
+                       jaw_travel=float(g['jaw_travel']),
+                       jaw_wide_open=float(g.get('jaw_wide_open', -0.45)))
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'geometry.yaml gripper bolumu eksik/hatali: {exc}') from exc
     if not 0.0 < grip.jaw_travel <= 1.5 or grip.pivot_half_gap <= 0.0:
         raise ValueError('geometry.yaml gripper: jaw_travel (0, 1.5] rad, pivot_half_gap > 0 olmali')
+    if not -1.0 <= grip.jaw_wide_open < 0.0:
+        raise ValueError('geometry.yaml gripper: jaw_wide_open [-1.0, 0) rad olmali')
     return grip
 
 
@@ -524,6 +528,47 @@ class MotionHeights:
     transport_z: float = 0.23    # tasima sirasinda TCP yuksekligi (dunyada)
     retreat: float = 0.25        # refleks sonrasi sensorun nesne ustune mesafesi
     retreat_back: float = 0.12   # refleksle tabana dogru yatay cekilme
+
+
+@dataclass(frozen=True)
+class GripStyle:
+    """Tutulan kademeye gore kiskac davranisi; uc kademe gozle ayirt edilir.
+
+    Insan benzetmesi: soguk nesne (or. soguk icecek) derinden ve sikica kavranir, yavas
+    tasinir; ilik nesne normal tutulur; sicak nesne (or. sicak fincan) avucu/sensoru korumak
+    icin yalnizca tirnak uclariyla ust kenarindan tutulur, temas suresini kisaltmak icin hizli
+    tasinir ve birakilinca ceneler silkelenir."""
+    grasp_ratio: float          # cene temas yuksekligi / nesne boyu (buyuk = daha ustten)
+    close_time: float           # cenelerin kapanma suresi (s); 0 = aninda
+    open_time: float            # birakirken acilma suresi (s); 0 = aninda
+    carry_speed: float          # tasima/kaldirma hiz carpani
+    shake_after_release: bool   # birakinca ceneleri silkele
+
+
+GRIP_STYLES = {
+    'cold': GripStyle(grasp_ratio=0.50, close_time=1.2, open_time=1.0, carry_speed=0.7,
+                      shake_after_release=False),
+    'warm': GripStyle(grasp_ratio=0.65, close_time=0.5, open_time=0.5, carry_speed=1.0,
+                      shake_after_release=False),
+    'hot': GripStyle(grasp_ratio=0.85, close_time=0.0, open_time=0.0, carry_speed=1.4,
+                     shake_after_release=True),
+}
+
+
+def jaw_ramp(start: float, end: float, duration: float, dt: float = 0.1) -> list:
+    """Ceneyi 'duration' s'de start'tan end'e goturen (zaman, aci) noktalari."""
+    if duration <= 0.0:
+        return [(0.0, end)]
+    n = max(1, int(round(duration / dt)))
+    return [(duration * k / n, start + (end - start) * k / n) for k in range(1, n + 1)]
+
+
+def jaw_shake(t0: float, wide: float, closed: float, count: int, half: float) -> list:
+    """t0'dan baslayarak 'count' kez ardina kadar acip kapatma (silkeleme/takirdama)."""
+    pts = []
+    for i in range(count * 2):
+        pts.append((t0 + i * half, closed if i % 2 == 0 else wide))
+    return pts
 
 
 def _tcp_z_for_sensor(obj_top: float, clearance: float, grip: Gripper) -> float:

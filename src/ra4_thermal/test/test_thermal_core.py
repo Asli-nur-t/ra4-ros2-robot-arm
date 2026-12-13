@@ -5,10 +5,13 @@ import random
 
 import pytest
 
-from ra4_thermal.thermal_core import (CLASS_TEMPERATURE_RANGES, DEFAULT_COUNTS, LABELS,
+from dataclasses import replace
+
+from ra4_thermal.thermal_core import (CLASS_TEMPERATURE_RANGES, DEFAULT_COUNTS, GRIP_STYLES, LABELS,
                                       REFLEX_LABELS, ZONES, Kalman1D, LevelClassifier,
                                       MotionHeights, ProbeMonitor, SensorModel, ThermalObject,
-                                      generate_scene, load_gripper, load_scene,
+                                      generate_scene, jaw_ramp, jaw_shake, load_gripper,
+                                      load_scene,
                                       object_center_offset, plain_level, plan_object_targets,
                                       plan_place_targets, save_scene, scene_from_dict,
                                       surface_distance)
@@ -161,9 +164,11 @@ def test_default_scene_plans_and_zones_reachable(geom, grip):
     assert counts['very_hot'] >= 2 and counts['very_cold'] >= 2 and counts['warm'] >= 2
     for o in s.objects:
         plan_object_targets(o, geom, grip)
-    for z in ZONES.values():
+    for label, z in ZONES.items():
+        hs = replace(MotionHeights(), grasp_ratio=GRIP_STYLES[label].grasp_ratio)
         for i in range(3):
             plan_place_targets(z.slot(i), z, 0.07, geom, grip)
+            plan_place_targets(z.slot(i), z, 0.07, geom, grip, hs)   # kademenin kendi tutusu
 
 
 def test_claw_closes_on_object(grip):
@@ -194,6 +199,36 @@ def test_palm_just_above_object_when_grasping(grip):
     assert 0.0 < palm_z - o.top_z <= 0.006                 # sensor nesneye degecek kadar yakin
 
 
+def test_wide_open_is_wider(grip):
+    assert grip.jaw_wide_open < 0.0
+    assert grip.inner_half_gap(grip.jaw_wide_open) > grip.inner_half_gap(0.0) + 0.01
+
+
+def test_grip_styles_distinct_and_feasible(grip):
+    cold, warm, hot = GRIP_STYLES['cold'], GRIP_STYLES['warm'], GRIP_STYLES['hot']
+    # gozle ayirt edilir: sicak daha ustten ve daha hizli tutulur
+    assert cold.grasp_ratio < warm.grasp_ratio < hot.grasp_ratio
+    assert cold.carry_speed < warm.carry_speed < hot.carry_speed
+    assert cold.close_time > warm.close_time > hot.close_time == 0.0
+    assert hot.shake_after_release and not cold.shake_after_release
+    o = _obj()
+    for st in GRIP_STYLES.values():
+        tcp_z = o.z0 + st.grasp_ratio * o.height
+        palm_z = tcp_z + grip.tcp_offset - grip.palm_length
+        assert palm_z > o.top_z                       # avuc nesneye girmez
+        assert tcp_z <= o.top_z - 0.008               # tirnak pedi nesnenin uzerinde
+
+
+def test_jaw_ramp_and_shake():
+    r = jaw_ramp(0.0, 0.5, 1.0)
+    assert r[-1] == (1.0, 0.5) and len(r) == 10
+    assert all(b[1] > a[1] for a, b in zip(r, r[1:]))
+    assert jaw_ramp(0.2, 0.0, 0.0) == [(0.0, 0.0)]
+    sh = jaw_shake(1.0, -0.4, 0.0, 2, 0.2)
+    assert [v for _, v in sh] == [0.0, -0.4, 0.0, -0.4]
+    assert sh[0][0] == 1.0 and sh[-1][0] == pytest.approx(1.6)
+
+
 def test_center_offset_below_tcp():
     assert object_center_offset(_obj(), MotionHeights()) == pytest.approx(0.0)
 
@@ -218,6 +253,9 @@ def test_generated_scene_valid_and_reachable(geom, grip):
         for i, a in enumerate(s.objects):
             assert abs(math.degrees(math.atan2(a.y, a.x))) <= 95.0
             plan_object_targets(a, geom, grip)
+            for st in GRIP_STYLES.values():             # her kademenin tutusu da ulasilabilir
+                plan_object_targets(a, geom, grip, replace(MotionHeights(),
+                                                           grasp_ratio=st.grasp_ratio))
             for b in s.objects[i + 1:]:
                 assert math.hypot(a.x - b.x, a.y - b.y) >= 0.17
 

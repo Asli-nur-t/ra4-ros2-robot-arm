@@ -63,6 +63,10 @@ ACTION_UI = {'rejected': 'reddedildi (refleks)', 'no_reading': 'ölçüm yok, at
 STATE_UI = {'GRASP': 'tutuluyor', 'TRANSPORT': 'taşınıyor → {} bölge',
             'PLACE': 'bırakılıyor → {} bölge', 'HOT_REFLEX': 'refleks: hızla geri çekiliyor',
             'COLD_REFLEX': 'refleks: geri çekiliyor, titreme', 'NO_READING': 'ölçüm yok'}
+GESTURE_UI = {'open': 'açık', 'flinch': 'irkildi: ardına kadar açık',
+              'clench': 'yumruk + takırdama', 'grip_cold': 'derin, sıkı, yavaş',
+              'grip_warm': 'normal kavrama', 'grip_hot': 'tırnak ucuyla, hızlı',
+              'release': 'yavaşça bırakıyor', 'shake': 'bıraktı, silkeliyor'}
 _ALERT_WORDS = (('COK ', 'ÇOK '), ('SOGUK', 'SOĞUK'), ('bolgeye', 'bölgeye'),
                 ('cekiliyor', 'çekiliyor'), ('Gorev', 'Görev'), ('sure', 'süre'),
                 ('olcum', 'ölçüm'), ('algilama', 'algılama'), ('alaninda', 'alanında'),
@@ -299,6 +303,7 @@ class ThermalPanel:
         for i in range(4):
             self.info[f'q{i + 1}'] = self._row(left, f'q{i + 1} ({JOINT_NAMES[i]})')
         self.info['gap'] = self._row(left, 'Çene açıklığı')
+        self.info['gesture'] = self._row(left, 'Kıskaç')
 
         # ---- orta: ustten canli gorunum
         tk.Label(mid, text='Üstten canlı görünüm', bg=PANEL, fg=MUTED,
@@ -526,6 +531,7 @@ class ThermalPanel:
                 self.info[f'q{i + 1}'].config(text=f'{math.degrees(n.q[i]):7.1f}°')
         gap = n.finger_gap_mm()
         self.info['gap'].config(text='-' if gap is None else f'{gap:.0f} mm')
+        self.info['gesture'].config(text=GESTURE_UI.get(status.get('gesture'), '-'))
 
         for name in n.order:
             r = results.get(name)

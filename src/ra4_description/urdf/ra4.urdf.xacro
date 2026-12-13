@@ -59,7 +59,7 @@
   <material name="camera_black"><color rgba="0.05 0.05 0.05 1.0"/></material>
   <material name="sensor_yellow"><color rgba="0.95 0.78 0.10 1.0"/></material>
   <material name="gripper_gray"><color rgba="0.25 0.27 0.30 1.0"/></material>
-  <material name="jaw_steel"><color rgba="0.55 0.58 0.62 1.0"/></material>
+  <material name="jaw_steel"><color rgba="0.78 0.80 0.83 1.0"/></material>
   <material name="pad_rubber"><color rgba="0.08 0.08 0.08 1.0"/></material>
 
   <!-- ===================== Atalet makrolari ===================== -->
@@ -203,7 +203,8 @@
   <!-- Avuc tool0'a sabittir ve arac ekseni (+z) boyunca palm_l kadar uzanir. Avucun iki
        kenarinda mafsal (knuckle) vardir; her cene kendi mafsali etrafinda doner ve iceri
        kapanir (0 = tam acik, pozitif = kapanma). Cene: mafsal -> dirsek -> uc -> iceri kivrik
-       tirnak + lastik ped; noktalar geometry.yaml'dan gelir (thermal_core.Gripper ayni
+       tirnak + lastik ped; 0 = normal acik, negatif = ardina kadar acik (irkilme).
+       Noktalar geometry.yaml'dan gelir (thermal_core.Gripper ayni
        sayilarla kapanma acisini hesaplar). Cenelerde ve avucta carpisma geometrisi yoktur:
        nesne tutuldugunda simulasyonda kiskaca baglanip tasinir (ra4_thermal/object_carrier);
        boylece surtunme kaynakli kaymalar demoyu bozmaz. -->
@@ -264,7 +265,7 @@
       <child link="finger_${side}_link"/>
       <origin xyz="0 ${s*piv_y} ${piv_z}" rpy="0 0 0"/>
       <axis xyz="${s} 0 0"/>
-      <limit lower="0.0" upper="${gr['jaw_travel']}" effort="5.0" velocity="2.0"/>
+      <limit lower="${gr['jaw_wide_open']}" upper="${gr['jaw_travel']}" effort="5.0" velocity="4.0"/>
       <dynamics damping="0.05" friction="0.0"/>
     </joint>
     <link name="finger_${side}_link">
@@ -347,7 +348,7 @@
   <xacro:macro name="r2c_finger" params="name">
     <joint name="${name}">
       <command_interface name="position">
-        <param name="min">0.0</param>
+        <param name="min">${gr['jaw_wide_open']}</param>
         <param name="max">${gr['jaw_travel']}</param>
       </command_interface>
       <state_interface name="position">

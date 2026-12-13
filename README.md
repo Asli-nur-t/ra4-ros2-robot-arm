@@ -174,14 +174,21 @@ Kolun ucuna iki çeneli bir **kıskaç** ve avuç içine bir **sıcaklık sensö
 önünde sıcaklıkları farklı nesneler, arkasında üç bırakma plakası (SOĞUK mavi, ILIK yeşil,
 SICAK turuncu) var. Robot her nesneye yaklaşır, sıcaklığını hisseder ve kademesine göre davranır:
 
-| Hissedilen | Kademe | Davranış (gözle ayırt edilir) |
-|---|---|---|
-| ≤ 5 °C | ÇOK SOĞUK | Tutmaz. Yavaşça geri çekilir, bilekte 3 kez titrer (`COLD_REFLEX`) |
-| 5–18 °C | SOĞUK | Tutar, kaldırır, **SOĞUK** plakasına bırakır |
-| 18–38 °C | ILIK | Tutar, **ILIK** plakasına bırakır |
-| 38–50 °C | SICAK | Tutar, **SICAK** plakasına bırakır |
-| ≥ 50 °C | ÇOK SICAK | Tutmaz. Çok hızlı (0.6 s) yukarı-geri çekilir (`HOT_REFLEX`) |
-| geçersiz | — | Ölçüm yüksekliğinde geçerli ölçüm yoksa "ölçüm yok" ile atlar |
+| Hissedilen | Kademe | Kol | Kıskaç |
+|---|---|---|---|
+| ≤ 5 °C | ÇOK SOĞUK | Tutmaz; yavaşça geri çekilir, bilek 3 kez titrer (`COLD_REFLEX`) | Çekilirken yumruk olur, titreme boyunca takırdar, sonra açılır |
+| 5–18 °C | SOĞUK | Tutar, **yavaş** taşır (×0.7), **SOĞUK** plakasına bırakır | Derinden kavrar (avuç nesnenin 5 mm üstünde), 1.2 s'de sıkıca kapanır, yavaşça bırakır |
+| 18–38 °C | ILIK | Tutar, normal hızda **ILIK** plakasına bırakır | Nesnenin %65 yüksekliğinden normal kavrar (0.5 s) |
+| 38–50 °C | SICAK | Tutar, **hızlı** taşır (×1.4), **SICAK** plakasına bırakır | Yalnızca tırnak uçlarıyla üst kenardan, anında kavrar; bırakınca ardına kadar açılıp silkelenir |
+| ≥ 50 °C | ÇOK SICAK | Tutmaz; çok hızlı (0.6 s) yukarı-geri çekilir (`HOT_REFLEX`) | Anında ardına kadar açılır (irkilme), sonra iki kez silkelenir |
+| geçersiz | — | Ölçüm yüksekliğinde geçerli ölçüm yoksa "ölçüm yok" ile atlar | Açık kalır |
+
+Kıskaç davranışı insan eline benzetildi: soğuk bir içecek derinden ve sıkıca kavranıp yavaş
+taşınır; sıcak bir fincan, avucu (ve sensörü) korumak için yalnızca parmak uçlarıyla üst
+kenarından tutulur, temas süresini kısaltmak için hızlı taşınır ve bırakılınca el silkelenir.
+Değerler `thermal_core.GRIP_STYLES` içindedir. Çene hareketleri kol hareketiyle eş zamanlı bir
+çene dizisi (`'jaw'` adımı) ya da yavaş kapanma rampası (`'grip', açı, süre`) olarak oynatılır;
+çene açısı 0 = normal açık, 0.8 rad = yumruk, −0.45 rad = ardına kadar açık.
 
 Aşırı kademelerde refleks iniş sırasında, eşik onaylandığı anda tetiklenir: daha sıcak bir
 nesneden robot daha uzaktayken elini çeker. Gazebo'daki nesnelerin hepsi aynı gri renktedir;
@@ -191,7 +198,7 @@ robot sıcaklığı yalnızca sensörden öğrenir. Eşikler parametre olarak de
 
 - `ra4.urdf.xacro`: `tool0`'a sabit **kıskaç** ve avuç yüzünde `thermo_sensor_link` eklendi.
   Kıskaç: avuç + kenarlarındaki iki mafsal + mafsallara **döner eklemle** (`finger_left_joint`,
-  `finger_right_joint`, 0 = tam açık, 0…0.8 rad kapanma) bağlı iki çene. Her çene mafsal → dirsek
+  `finger_right_joint`; −0.45 rad ardına kadar açık, 0 normal açık, 0.8 rad yumruk) bağlı iki çene. Her çene mafsal → dirsek
   → uç → içe kıvrık tırnak ve ucunda lastik pedden oluşur; kapanınca tırnaklar nesneyi iki
   yandan kavrar. Ölçüler `geometry.yaml → gripper` bölümünde; aynı sayılar `thermal_core.Gripper`
   içinde kapanma açısını hesaplar (nesne yarıçapına göre ikiye bölme ile: 25 mm yarıçap → 27°).
@@ -286,7 +293,8 @@ güncellenir; zaman ekseni simülasyon saatidir, bu yüzden Gazebo duraklatılı
 - **Simülasyon kontrolü:** Duraklat / Devam ve duraklatılmışken 0.1 s adım
   (`/world/ra4_world/control`, `ros_gz_interfaces/srv/ControlWorld` köprüsüyle); simülasyon saati
   ve gerçek zaman oranı.
-- **Eklemler:** q1…q4 (derece) ve çene açıklığı (mm), `/joint_states`'ten.
+- **Eklemler:** q1…q4 (derece), çene açıklığı (mm) ve kıskacın o anki hareketi (ör. "irkildi:
+  ardına kadar açık", "tırnak ucuyla, hızlı").
 - **Üstten canlı görünüm:** kolun izdüşümü, sensörün algılama alanı (12 cm), nesneler (karar
   rengine boyanır; tutulan nesne kıskaçla birlikte hareket eder) ve üç bırakma bölgesi.
 - **Grafik:** son 40 s'nin sıcaklık–zaman grafiği (ham ölçüm + Kalman, kademe bantları).
