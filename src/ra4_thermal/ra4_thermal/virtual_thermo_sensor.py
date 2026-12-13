@@ -19,6 +19,7 @@ import random
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
@@ -94,8 +95,12 @@ def main(args=None):
     node = VirtualThermoSensor()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

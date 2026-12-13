@@ -12,6 +12,7 @@ Her iki mesajin frame_id'si base_link'tir.
 """
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -100,8 +101,12 @@ def main(args=None):
     node = EePosePublisher()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

@@ -34,6 +34,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
 from control_msgs.action import FollowJointTrajectory
 from rclpy.action import ActionClient
@@ -54,6 +55,10 @@ from ra4_thermal.thermal_core import (GRIP_STYLES, LABELS_TR, ZONES, Kalman1D, L
                                       plan_object_targets, plan_place_targets, surface_distance)
 
 ACTION_NAME = '/arm_controller/follow_joint_trajectory'
+# Ara noktalarda hiz sifir verildigi icin kontrolcu kubik spline kullanir: en yuksek hiz
+# ortalamanin 1.5 katidir. 1.75 ile eklem hiz siniri payla korunur (gz_ros2_control sinirlayici
+# devreye girmez).
+SPLINE_PEAK = 1.75
 HOME = (0.0, 0.0, 0.0, 0.0)
 
 COLORS = {
@@ -206,11 +211,29 @@ class ThermalReflex(Node):
         return max(self.min_move_time, delta / self.move_speed)
 
     # ------------------------------------------------------------ hareket (asenkron)
+    def _retime(self, points):
+        """Her parcayi eklem hiz sinirlarina uyacak kadar uzatir (gerekirse sonrakileri kaydirir).
+        Refleks gibi hizli hareketler boylece eklemlerin izin verdigi en kisa surede olur."""
+        vmax = np.asarray(self.geom.velocity, dtype=float)
+        prev_q = self.q
+        prev_t, shift, out = 0.0, 0.0, []
+        for q, t in points:
+            q = np.asarray(q, dtype=float)
+            t = t + shift
+            if prev_q is not None:
+                need = float(np.max(np.abs(q - prev_q) * SPLINE_PEAK / vmax))
+                if t - prev_t < need:
+                    shift += prev_t + need - t
+                    t = prev_t + need
+            out.append((q, t))
+            prev_q, prev_t = q, t
+        return out
+
     def _send(self, points, on_done):
         """points: [(q, t_from_start_s), ...]. Yeni hedef eskisini kontrolcude iptal eder."""
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = list(JOINT_NAMES)
-        for q, t in points:
+        for q, t in self._retime(points):
             q = validate_joints(q, self.geom)
             pt = JointTrajectoryPoint()
             pt.positions = [float(v) for v in q]
@@ -606,8 +629,12 @@ def main(args=None):
     node = ThermalReflex()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

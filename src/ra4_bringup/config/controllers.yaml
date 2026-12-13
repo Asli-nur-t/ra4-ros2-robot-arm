@@ -9,8 +9,10 @@ controller_manager:
     arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
+    # position_controllers paketi Lyrical'da kurulu gelmiyor; ayni isi yapan
+    # forward_command_controller kullanilir (interface_name: position)
     gripper_controller:
-      type: position_controllers/JointGroupPositionController
+      type: forward_command_controller/ForwardCommandController
 
 # Eklem hedefleri radyan cinsindendir (tum eklemler doner).
 # Komut yollari:
@@ -33,10 +35,11 @@ arm_controller:
       stopped_velocity_tolerance: 0.02
       goal_time: 0.0
 
-# Tutucu (final projesi): iki parmak, metre cinsinden iceri kapanma (0 = tam acik)
-# Komut: /gripper_controller/commands (std_msgs/msg/Float64MultiArray), [sol, sag]
+# Kiskac (final projesi): iki cene, radyan (0 = normal acik, -0.45 ardina kadar acik,
+# 0.8 yumruk). Komut: /gripper_controller/commands (std_msgs/msg/Float64MultiArray), [sol, sag]
 gripper_controller:
   ros__parameters:
     joints:
       - finger_left_joint
       - finger_right_joint
+    interface_name: position

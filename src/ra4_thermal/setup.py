@@ -32,6 +32,7 @@ setup(
             'thermal_visualizer = ra4_thermal.thermal_visualizer:main',
             'thermal_summary = ra4_thermal.thermal_eval:summarize',
             'make_scene = ra4_thermal.thermal_eval:make_scene',
+            'thermal_experiments = ra4_thermal.experiments:main',
         ],
     },
 )

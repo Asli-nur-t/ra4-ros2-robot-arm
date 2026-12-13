@@ -19,6 +19,7 @@ import time
 from collections import deque
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
@@ -119,8 +120,12 @@ def main(args=None):
     node = OccupancyMapper()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

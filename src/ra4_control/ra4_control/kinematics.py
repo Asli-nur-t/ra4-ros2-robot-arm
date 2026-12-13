@@ -47,6 +47,7 @@ class Geometry:
     l4: float  # joint4 -> tool0
     lower: tuple
     upper: tuple
+    velocity: tuple = (1.0, 1.0, 1.0, 1.0)   # rad/s, eklem hiz siniri (URDF ile ayni)
 
 
 def default_geometry_path() -> str:
@@ -70,6 +71,7 @@ def load_geometry(path: str | None = None) -> Geometry:
             l4=float(g['wrist']['length']),
             lower=tuple(float(joints[n]['lower']) for n in JOINT_NAMES),
             upper=tuple(float(joints[n]['upper']) for n in JOINT_NAMES),
+            velocity=tuple(float(joints[n].get('velocity', 1.0)) for n in JOINT_NAMES),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'geometry.yaml beklenen yapida degil: {exc}') from exc

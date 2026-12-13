@@ -20,6 +20,7 @@ import math
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from geometry_msgs.msg import Pose
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -142,8 +143,12 @@ def main(args=None):
     node = ObjectCarrier()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

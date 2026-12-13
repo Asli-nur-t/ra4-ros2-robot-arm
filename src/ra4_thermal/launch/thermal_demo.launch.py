@@ -123,8 +123,12 @@ def _setup(context):
         Node(package='ra4_thermal', executable='thermal_reflex', parameters=common,
              output='screen'),
     ]
+    eval_params = {'exit_on_done': auto_exit}
+    output_dir = LaunchConfiguration('output_dir').perform(context).strip()
+    if output_dir:
+        eval_params['output_dir'] = os.path.realpath(os.path.expanduser(output_dir))
     evaluator = Node(package='ra4_thermal', executable='thermal_eval',
-                     parameters=common + [{'exit_on_done': auto_exit}], output='screen')
+                     parameters=common + [eval_params], output='screen')
     actions.append(evaluator)
     if _truthy(LaunchConfiguration('visualizer').perform(context)):
         actions.append(Node(package='ra4_thermal', executable='thermal_visualizer',
@@ -157,6 +161,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false', description='RViz ac'),
         DeclareLaunchArgument('auto_exit', default_value='false',
                               description='Degerlendirme bitince her seyi kapat'),
+        DeclareLaunchArgument('output_dir', default_value='',
+                              description='Sonuc klasoru (varsayilan ~/ra4_results/thermal)'),
         DeclareLaunchArgument('object_static', default_value='true',
                               description='Nesneler statik mi (false: dinamik, yercekimsiz)'),
         # scoped=True: sim.launch.py'ye verilen rviz:=false bizim 'rviz' argumanimizi ezmesin

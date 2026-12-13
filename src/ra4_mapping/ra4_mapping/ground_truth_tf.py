@@ -4,6 +4,7 @@ Haritalama dugumu TF kullanmaz (pozu dogrudan /ground_truth/odom'dan alir); bu d
 gorsellestirme icindir.
 """
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -40,8 +41,12 @@ def main(args=None):
     node = GroundTruthTf()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except RuntimeError:
+        # Ctrl-C/launch kapanisinda baglam kapanirken bekleyen mesaj alinamazsa
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():

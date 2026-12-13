@@ -40,7 +40,7 @@ thermal_reflex:
     # Hareket sureleri
     move_speed: 0.6
     min_move_time: 1.5
-    reflex_time_hot: 0.6    # cok sicak: cok hizli geri cekilme
+    reflex_time_hot: 0.6    # cok sicak: istenen geri cekilme suresi (hiz sinirlari izin vermezse uzar)
     hot_hold_time: 1.0
     reflex_time_cold: 1.4   # cok soguk: daha yavas + titreme
     shiver_amplitude: 0.25

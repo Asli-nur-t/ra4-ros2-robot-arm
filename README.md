@@ -183,8 +183,14 @@ SICAK turuncu) var. Robot her nesneye yaklaşır, sıcaklığını hisseder ve k
 | 5–18 °C | SOĞUK | Tutar, **yavaş** taşır (×0.7), **SOĞUK** plakasına bırakır | Derinden kavrar (avuç nesnenin 5 mm üstünde), 1.2 s'de sıkıca kapanır, yavaşça bırakır |
 | 18–38 °C | ILIK | Tutar, normal hızda **ILIK** plakasına bırakır | Nesnenin %65 yüksekliğinden normal kavrar (0.5 s) |
 | 38–50 °C | SICAK | Tutar, **hızlı** taşır (×1.4), **SICAK** plakasına bırakır | Yalnızca tırnak uçlarıyla üst kenardan, anında kavrar; bırakınca ardına kadar açılıp silkelenir |
-| ≥ 50 °C | ÇOK SICAK | Tutmaz; çok hızlı (0.6 s) yukarı-geri çekilir (`HOT_REFLEX`) | Anında ardına kadar açılır (irkilme), sonra iki kez silkelenir |
+| ≥ 50 °C | ÇOK SICAK | Tutmaz; eklemlerin izin verdiği en kısa sürede (≈1 s) yukarı-geri çekilir (`HOT_REFLEX`) | Anında ardına kadar açılır (irkilme), sonra iki kez silkelenir |
 | geçersiz | — | Ölçüm yüksekliğinde geçerli ölçüm yoksa "ölçüm yok" ile atlar | Açık kalır |
+
+Bütün kol yörüngeleri gönderilmeden önce eklem hız sınırlarına göre yeniden zamanlanır: ara
+noktalarda hız sıfır verildiği için kontrolcü kübik spline kullanır ve en yüksek hız ortalamanın
+1.5 katıdır; her parça, bu tepe hız sınırın %86'sını aşmayacak kadar uzatılır. Refleks gibi hızlı
+hareketler böylece eklemlerin izin verdiği en kısa sürede yapılır ve gz_ros2_control'ün hız
+sınırlayıcısı devreye girmez.
 
 Kıskaç davranışı insan eline benzetildi: soğuk bir içecek derinden ve sıkıca kavranıp yavaş
 taşınır; sıcak bir fincan, avucu (ve sensörü) korumak için yalnızca parmak uçlarıyla üst
@@ -206,7 +212,7 @@ robot sıcaklığı yalnızca sensörden öğrenir. Eşikler parametre olarak de
   yandan kavrar. Ölçüler `geometry.yaml → gripper` bölümünde; aynı sayılar `thermal_core.Gripper`
   içinde kapanma açısını hesaplar (nesne yarıçapına göre ikiye bölme ile: 25 mm yarıçap → 27°).
 - `controllers.yaml` + `sim.launch.py`: çeneler için `gripper_controller`
-  (`position_controllers/JointGroupPositionController`, komut `/gripper_controller/commands`,
+  (`forward_command_controller/ForwardCommandController`, `interface_name: position`; komut `/gripper_controller/commands`,
   radyan).
 - `kinematics.py`: kapalı form **ters kinematik** (`inverse_kinematics`, araç ekseninde ofsetli
   hedef için `tool_offset`) ve `tool_point`; birim testleri.
@@ -334,14 +340,15 @@ ros2 topic echo /ra4/thermal/state
 ### Deney: 5 farklı yerleşim
 
 ```bash
-for s in 1 2 3 4 5; do
-  ros2 launch ra4_thermal thermal_demo.launch.py seed:=$s visualizer:=false auto_exit:=true
-  sleep 3
-done
-ros2 run ra4_thermal thermal_summary     # tablo, ortalama doğruluk/süre, karışıklık matrisi
+ros2 run ra4_thermal thermal_experiments            # seed 1..5 (--seeds 1 2 3 ... ile değişir)
 ```
 
-Her çalıştırma `~/ra4_results/thermal/` altına nesne bazında bir CSV yazar ve `summary.csv`'ye
+Her yerleşim ayrı bir `ros2 launch` olarak çalışır; bitince süreç grubu kapatılır ve geride Gazebo
+sunucusu kalmadığından emin olunur (kalırsa sonraki çalıştırma eski dünyaya bağlanıp takılır).
+Sonuçlar `~/ra4_results/thermal/deney_<tarih>/` altına yazılır ve sonda özet basılır; özet
+sonradan `ros2 run ra4_thermal thermal_summary --dir <klasör>` ile yeniden alınabilir.
+
+Her çalıştırma sonuç klasörüne nesne bazında bir CSV yazar ve `summary.csv`'ye
 bir satır ekler: doğru sınıflandırma oranı, doğru davranış oranı (reddedildi / doğru plaka),
 görev süresi. Süreler simülasyon saatiyle ölçülür.
 
