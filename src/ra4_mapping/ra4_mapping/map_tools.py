@@ -212,7 +212,12 @@ def bag_main(args=None):
     ap.add_argument('--layout', default=_share('worlds', 'apartment.layout.yaml'))
     ap.add_argument('--out-dir', default=os.path.join(RESULTS_DIR, 'karsilastirma'))
     a = ap.parse_args(args)
-    scans, poses = read_bag(os.path.expanduser(a.bag))
+    bag = os.path.expanduser(a.bag.strip())
+    if not bag or not os.path.isdir(bag):
+        raise SystemExit(f'Kayit klasoru bulunamadi: {a.bag!r} (ros2 bag record -o ile verilen klasor)')
+    scans, poses = read_bag(bag)
+    if not scans or not poses:
+        raise SystemExit('Kayitta tarama ya da poz yok: /scan ve /ground_truth/odom kaydedilmeli')
     print(f'{len(scans)} tarama, {len(poses)} poz okundu')
     run_variants(scans, poses, load_variants(a.variants), load_layout(a.layout),
                  load_laser_offset(_share('config', 'rover.yaml')), a.out_dir)

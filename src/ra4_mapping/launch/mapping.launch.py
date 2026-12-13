@@ -67,7 +67,7 @@ def _setup(context, share):
         os.makedirs(out, exist_ok=True)
         name = 'surus_' + datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
         actions.append(ExecuteProcess(
-            cmd=['ros2', 'bag', 'record', '-o', os.path.join(out, name),
+            cmd=['ros2', 'bag', 'record', '-o', os.path.join(out, name), '--topics',
                  '/scan', '/ground_truth/odom', '/odom', '/cmd_vel'],
             output='screen'))
     return actions

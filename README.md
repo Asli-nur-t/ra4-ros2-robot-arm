@@ -459,7 +459,9 @@ ros2 run ra4_mapping save_map -f ~/ra4_results/mapping/harita_ra4
 ros2 run ra4_mapping map_compare ~/ra4_results/mapping/harita.yaml
 ```
 
-Terminal 1'i kapatınca kayıt biter. Parametre karşılaştırması aynı sürüşle yapılır:
+Terminal 1'i kapatınca kayıt biter. Kaydı launch dışında da alabilirsiniz:
+`ros2 bag record -o ~/ra4_results/mapping/surus_1 --topics /scan /ground_truth/odom /odom /cmd_vel`.
+Parametre karşılaştırması aynı sürüşle yapılır:
 
 ```bash
 ros2 run ra4_mapping map_from_bag ~/ra4_results/mapping/surus_<tarih>
