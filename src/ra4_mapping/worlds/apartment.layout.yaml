@@ -1,0 +1,53 @@
+# RA4 haritalama dunyasi: odali ve koridorlu daire (BLMU7619 final, Soru 2).
+# Kaynak: bu dersin projesi icin kendimiz tasarladik. Gazebo dunyasi (ra4_apartment.sdf) ve
+# gercek (ground-truth) harita (maps/ground_truth.*) bu tek dosyadan uretilir:
+#   ros2 run ra4_mapping make_world
+#
+# Koordinatlar metre, dunya cercevesi. Daire 12 m x 8 m: ortada dogu-bati koridoru (1.5 m),
+# kuzeyde uc oda (salon, yatak odasi, calisma odasi), guneyde mutfak ve buyuk salon.
+# Duvarlar [x1, y1, x2, y2] dogru parcalari; kapilar parcalar arasindaki bosluklardir.
+name: ra4_apartment
+wall_thickness: 0.15
+wall_height: 1.0
+robot_start: [-5.0, 0.0, 0.0]          # x, y, yaw (derece); koridorun bati ucu
+
+walls:
+  # dis duvarlar
+  - [-6.0, -4.0, 6.0, -4.0]
+  - [-6.0, 4.0, 6.0, 4.0]
+  - [-6.0, -4.0, -6.0, 4.0]
+  - [6.0, -4.0, 6.0, 4.0]
+  # koridorun kuzey duvari; kapilar: salon (-4.0..-3.1), yatak (0.3..1.2), calisma (3.8..4.7)
+  - [-6.0, 0.75, -4.0, 0.75]
+  - [-3.1, 0.75, 0.3, 0.75]
+  - [1.2, 0.75, 3.8, 0.75]
+  - [4.7, 0.75, 6.0, 0.75]
+  # koridorun guney duvari; kapilar: mutfak (-4.6..-3.7), buyuk salon (1.0..2.2)
+  - [-6.0, -0.75, -4.6, -0.75]
+  - [-3.7, -0.75, 1.0, -0.75]
+  - [2.2, -0.75, 6.0, -0.75]
+  # kuzey odalar arasi; yatak-calisma arasinda ara kapi (2.6..3.5) -> dongu
+  - [-1.0, 0.75, -1.0, 4.0]
+  - [2.5, 0.75, 2.5, 2.6]
+  - [2.5, 3.5, 2.5, 4.0]
+  # guney: mutfak / buyuk salon ayrimi ve buyuk salonda yarim bolme (girinti)
+  - [-2.0, -4.0, -2.0, -0.75]
+  - [2.0, -4.0, 2.0, -2.4]
+
+# Mobilyalar: kutu [merkez x, merkez y, boy x, boy y, yaw (derece), yukseklik]
+boxes:
+  sofa: [-4.8, 3.3, 1.8, 0.8, 0, 0.8]
+  coffee_table: [-4.0, 2.1, 1.0, 0.6, 0, 0.45]
+  bookshelf: [-1.35, 2.5, 0.4, 1.4, 0, 1.6]
+  bed: [0.6, 3.0, 1.6, 1.9, 0, 0.6]
+  wardrobe: [2.15, 1.35, 0.5, 0.7, 0, 1.8]
+  desk: [5.3, 3.4, 1.2, 0.6, 0, 0.75]
+  counter: [-4.0, -3.62, 3.0, 0.6, 0, 0.9]
+  kitchen_table: [-3.5, -2.2, 1.2, 0.8, 0, 0.75]
+  crate_a: [3.5, -2.0, 0.6, 0.6, 30, 0.6]
+  crate_b: [-0.5, -3.0, 0.8, 0.5, 0, 0.5]
+
+# Silindirler: [merkez x, merkez y, yaricap, yukseklik]
+cylinders:
+  column_a: [4.0, 2.6, 0.2, 1.0]
+  column_b: [4.5, -3.2, 0.25, 1.0]

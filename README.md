@@ -4,6 +4,8 @@ BLMU7619 Robot Teknolojileri vize ve final projesi. Kendi tasarımım olan 4-DoF
 kolun URDF/Xacro modeli, Gazebo simülasyonu, ros2_control ile eklem kontrolü, düz kinematik hata
 analizi, hareket dizisi ve sensör görselleştirmesi. Final projesinde (Soru 1) kola sanal bir
 sıcaklık sensörü, iki çeneli kıskaç ve insan benzeri **sıcaklık refleksi** eklendi: bkz. [Final — Soru 1](#final--soru-1-sıcaklık-refleksi).
+Soru 2'de diferansiyel sürüşlü **RA4 Rover** ve kendi yazdığımız log-odds haritalama düğümüyle
+odalı bir dairenin 2D doluluk haritası çıkarıldı: bkz. [Final — Soru 2](#final--soru-2-2d-doluluk-izgarası-haritalama).
 
 | | |
 |---|---|
@@ -73,6 +75,7 @@ ros2 run ra4_control fk_calc 0.5 0.4 0.6 0.3
 | `ra4_bringup` | ament_cmake | Gazebo dünyası, `sim.launch.py`, ros_gz köprüsü ve ros2_control kontrolcü ayarları |
 | `ra4_control` | ament_python | Kinematik kütüphanesi ve node'lar (aşağıda), birim testleri |
 | `ra4_thermal` | ament_python | Final Soru 1: sanal sıcaklık sensörü, kıskaçla sıcaklığa göre ayıklama, panel, değerlendirici |
+| `ra4_mapping` | ament_python | Final Soru 2: RA4 Rover, daire dünyası, log-odds haritalama düğümü, harita kaydı/karşılaştırma |
 
 `ra4_control` node'ları:
 
@@ -343,6 +346,153 @@ bir satır ekler: doğru sınıflandırma oranı, doğru davranış oranı (redd
 görev süresi. Süreler simülasyon saatiyle ölçülür.
 
 Birim testleri: `colcon test --packages-select ra4_thermal ra4_control && colcon test-result --verbose`
+
+## Final — Soru 2: 2D doluluk ızgarası haritalama
+
+Diferansiyel sürüşlü **RA4 Rover**, gürültüsüz bir lazer tarayıcıyla odalı ve koridorlu bir
+dairede elle sürülür. Haritayı **kendi yazdığımız** `occupancy_mapper` düğümü çıkarır
+(slam_toolbox, Cartographer, gmapping vb. kullanılmaz) ve `/map` konusuna
+`nav_msgs/OccupancyGrid` olarak yayınlar. Robotun pozu bilinir: Gazebo'nun gerçek konumu
+(`OdometryPublisher`, `/ground_truth/odom`) kullanılır.
+
+### Robot: RA4 Rover (`urdf/ra4_rover.urdf.xacro`)
+
+| | |
+|---|---|
+| Gövde | 0.32 × 0.24 × 0.08 m, 3 kg |
+| Sürüş | İki tahrikli teker (r = 0.05 m, aralık 0.30 m) + önde/arkada sürtünmesiz sarhoş teker; Gazebo `DiffDrive`, `/cmd_vel` |
+| Lazer | `gpu_lidar`, 360°, 360 ışın (1°), 0.12–8 m, 10 Hz, yerden 0.16 m; **gürültü yok** |
+| Poz | `OdometryPublisher`: modelin dünya pozu → `/ground_truth/odom` (dünya = `map` çerçevesi) |
+
+Ölçüler `config/rover.yaml`'dadır; haritalama düğümü lazerin gövdeye göre konumunu aynı dosyadan
+okur.
+
+### Dünya: odalı daire (`worlds/`)
+
+**Kaynak:** bu proje için kendi tasarımımız. 12 m × 8 m daire: ortada doğu–batı koridoru
+(1.5 m), kuzeyde salon, yatak odası ve çalışma odası (yatak–çalışma arasında ara kapı, döngü),
+güneyde mutfak ve yarım bölmeli büyük salon; 10 kutu mobilya ve 2 kolon. Duvar ve mobilyalar
+statiktir.
+
+Tek kaynak `apartment.layout.yaml`'dır. `ros2 run ra4_mapping make_world --out-dir
+src/ra4_mapping` bu dosyadan hem Gazebo dünyasını (`ra4_apartment.sdf`) hem de **gerçek
+haritayı** (`maps/ground_truth.pgm|yaml`, 0.05 m) üretir. Böylece karşılaştırdığımız gerçek harita
+Gazebo'daki duvarlarla birebir aynı geometridir.
+
+### Haritalama algoritması (`grid_mapping.py`)
+
+Her hücre için doluluk olasılığının log-odds değeri tutulur:
+$l = \log\frac{p}{1-p}$, başlangıçta $l = 0$ ($p = 0.5$, bilinmiyor). Her taramada:
+
+1. Taramanın zaman damgasındaki robot pozu, iki komşu gerçek poz arasında doğrusal ara
+   değerlenir (yaw için en kısa açı farkı). 0.1 s içinde poz yoksa tarama **atlanır**
+   (yanlış pozla işaretlenen hücre haritayı bozar).
+2. Lazerin harita pozu = robot pozu ∘ lazer ofseti.
+3. Her ışın için lazerin hücresinden ışının bittiği hücreye **Bresenham** doğrusu çizilir:
+
+| Hücre | Güncelleme | Anlamı |
+|---|---|---|
+| Işının geçtiği hücreler (son hücre hariç) | $l \mathrel{+}= l_{free} = -0.25$ | burada engel yok: **boş** kanıtı |
+| Işının bittiği hücre | $l \mathrel{+}= l_{occ} = +0.85$ | engel yüzeyi: **dolu** kanıtı |
+| Çarpmayan ışın (+∞ ya da menzil sınırında) | menzil sınırına kadar $l_{free}$, dolu hücre yok | açık alan |
+| NaN ya da `range_min`'den kısa | yok sayılır | geçersiz ölçüm |
+| Hiç ışın geçmemiş hücre | dokunulmaz | **bilinmiyor** (−1) |
+
+4. $l$ değeri $[-4, 4]$ aralığında kırpılır ($p$ ≈ 0.02…0.98): tek bir hatalı ölçüm haritayı
+   kalıcı bozmaz, değişen ortama uyum sağlanabilir.
+5. Bir taramada bir hücre en fazla bir kez güncellenir; aynı taramada hem boş hem dolu görülen
+   hücre dolu sayılır.
+
+Yayında hücre değeri $p = 1 - 1/(1 + e^{l})$ ile 0–100 arası olasılıktır, hiç gözlenmemiş hücre
+−1'dir. Kayıtta (trinary) $p \ge 0.65$ dolu, $p \le 0.25$ boş, arası bilinmiyor sayılır.
+
+**Neden $|l_{free}| < l_{occ}$?** Engel yüzeyi çoğu zaman bir hücreyi ortadan böler. Yüzeye
+yatık gelen ışınlar bu hücrenin boş yarısından geçip onu "boş" diye işaretler. Boş kanıtı dolu
+kanıtı kadar güçlü olursa (ör. −0.40), duvar boyunca giden robotun gördüğü yüzey hücreleri
+zamanla boşa döner ve duvar haritada incelir ya da kopar (aşağıdaki D takımı). −0.25 ile bir
+hücre, görülmelerinin yaklaşık %25'inde ışın ucu olmuşsa dolu kalır.
+
+### Topic'ler
+
+| İsim | Tip | Açıklama |
+|---|---|---|
+| `/scan` | `sensor_msgs/LaserScan` | Gürültüsüz lazer (Gazebo → ROS) |
+| `/ground_truth/odom` | `nav_msgs/Odometry` | Bilinen poz |
+| `/cmd_vel` | `geometry_msgs/Twist` | Sürüş komutu (teleop → Gazebo) |
+| `/map` | `nav_msgs/OccupancyGrid` | Harita, 1 Hz, latched (transient local) |
+| `/mapping/stats` | `std_msgs/String` (JSON) | işlenen/atlanan tarama, bilinen alan, ms/tarama |
+| `/odom` | `nav_msgs/Odometry` | Teker odometrisi (yalnızca bilgi) |
+
+### Çalıştırma
+
+Ek paketler (bir kez):
+
+```bash
+sudo apt install ros-lyrical-teleop-twist-keyboard ros-lyrical-nav2-map-server
+```
+
+```bash
+# Terminal 1: simülasyon + haritalama + RViz; sürüş kaydı ~/ra4_results/mapping/surus_<tarih>
+ros2 launch ra4_mapping mapping.launch.py record:=true
+# (yavaşsa Gazebo penceresiz: ... gui:=false; RViz'de harita yine görünür)
+
+# Terminal 2: klavyeyle sürüş (i ileri, j/l dön, k dur, , geri; q/z hız)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+Bütün odaları dolaşın; mobilyaların arkasını görmek için odaların içine girin. Sonra
+(Terminal 1 açıkken):
+
+```bash
+# Haritayı kaydet (nav2 map_saver ya da kendi kaydedicimiz; ikisi de aynı biçim)
+ros2 run nav2_map_server map_saver_cli -f ~/ra4_results/mapping/harita
+ros2 run ra4_mapping save_map -f ~/ra4_results/mapping/harita_ra4
+
+# Gerçek haritayla karşılaştır: ölçütler + fark görüntüsü (harita_fark.png)
+ros2 run ra4_mapping map_compare ~/ra4_results/mapping/harita.yaml
+```
+
+Terminal 1'i kapatınca kayıt biter. Parametre karşılaştırması aynı sürüşle yapılır:
+
+```bash
+ros2 run ra4_mapping map_from_bag ~/ra4_results/mapping/surus_<tarih>
+# -> ~/ra4_results/mapping/karsilastirma/: her takım için harita, fark görüntüsü ve
+#    karsilastirma.csv
+```
+
+### Değerlendirme ölçütleri (`map_eval.py`)
+
+Gerçek harita, karşılaştırılan haritanın ızgarasında (aynı çözünürlük ve orijin) düzen
+dosyasından yeniden üretilir; böylece farklı çözünürlükler adil karşılaştırılır.
+
+| Ölçüt | Tanım |
+|---|---|
+| kapsama | gerçekte boş alanın haritada bilinen kısmı |
+| boş doğruluğu | haritada boş denen hücrelerin gerçekte de boş olanı |
+| dolu kesinlik | haritada dolu denen hücrelerin, 1 hücre içinde gerçek engele denk geleni |
+| dolu duyarlılık | gerçek engel yüzeyi hücrelerinin (boşluğa komşu), 1 hücre içinde haritada dolu olanı |
+| F1 | kesinlik ve duyarlılığın harmonik ortalaması |
+| ort./maks. hata | haritadaki dolu hücrenin en yakın gerçek yüzey hücresine uzaklığı (cm) |
+
+Görülemeyen yüzeyler (dolabın duvara bakan yüzü, kanepenin arkası) duyarlılığı düşürür; bu
+yüzden %100 beklenmez.
+
+### Parametre karşılaştırması (`config/variants.yaml`)
+
+| Takım | Değişen | Beklenen etki |
+|---|---|---|
+| A_varsayilan | — (0.05 m, $l_{occ}$ 0.85, $l_{free}$ −0.25, ±4, 8 m) | referans |
+| B_kaba_cozunurluk | çözünürlük 0.10 m | 4 kat az hücre, daha hızlı; duvarlar kalınlaşır, hata büyür |
+| C_kisa_menzil | menzil 3.5 m | ucuz lazer gibi; uzak duvarlar için daha çok sürüş gerekir |
+| D_guclu_bos_kaniti | $l_{free}$ −0.40 | yatık ışınlar yüzey hücrelerini boşa çevirir: duyarlılık düşer |
+| E_agresif_guncelleme | $l_{occ}$ 2.0, $l_{free}$ −1.0, ±2 | hızlı karar, tek ölçüme duyarlı |
+
+Gazebo'suz doğrulama: birim testlerindeki sentetik sürüş (aynı düzen, gürültüsüz ışın izleme,
+bütün odalar, 2534 tarama) A takımıyla kapsama %99.1, dolu kesinlik 1.00, duyarlılık 0.90,
+F1 0.95, ortalama hata 0.5 cm verdi. B 0.94, C 0.95, D 0.89, E 0.85 F1 verdi. Rapor için
+sayılar Gazebo'daki gerçek sürüşten alınmalıdır.
+
+Birim testleri: `colcon test --packages-select ra4_mapping && colcon test-result --verbose`
 
 ## Lisans
 

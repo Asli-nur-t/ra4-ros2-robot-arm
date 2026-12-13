@@ -1,0 +1,19 @@
+# Haritalama dugumu (occupancy_mapper) parametreleri - varsayilan takim (A)
+occupancy_mapper:
+  ros__parameters:
+    resolution: 0.05        # m/hucre
+    origin_x: -7.0          # harita sol alt kosesi (daire -6..6 x -4..4 m)
+    origin_y: -5.0
+    size_x: 14.0
+    size_y: 10.0
+    l_occ: 0.85             # dolu kaniti: log(0.70/0.30)
+    l_free: -0.25           # bos kaniti:  log(0.44/0.56); neden -0.40 degil: grid_mapping.py
+    l_min: -4.0             # kirpma araligi (p ~ 0.02 .. 0.98)
+    l_max: 4.0
+    range_limit: 8.0        # lazerin en buyuk menzili
+    max_range_free: true    # carpmayan isinlar da bos alan kaniti versin
+    beam_step: 1            # her isini kullan
+    occ_threshold: 0.65     # kayit/istatistik: p >= 0.65 dolu
+    free_threshold: 0.25    #                   p <= 0.25 bos
+    pose_tolerance: 0.1     # s; taramaya bu kadar yakin poz yoksa tarama atlanir
+    publish_period: 1.0     # s; /map yayin araligi

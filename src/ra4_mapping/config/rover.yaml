@@ -1,0 +1,31 @@
+# RA4 Rover: haritalama icin diferansiyel surus robotu (BLMU7619 final, Soru 2).
+# Bu dosya hem URDF'i (urdf/ra4_rover.urdf.xacro) hem de haritalama dugumunun lazer
+# konumunu belirler: tek kaynak. Olculer metre, kutle kg.
+# base_link teker ekseninin ortasindadir (yerden wheel.radius yukarida).
+chassis:
+  length: 0.32
+  width: 0.24
+  height: 0.08
+  z: 0.035          # govde merkezi, base_link'e gore
+  mass: 3.0
+wheel:
+  radius: 0.05
+  width: 0.03
+  separation: 0.30  # iki tekerin merkezleri arasi
+  mass: 0.3
+caster:
+  radius: 0.025
+  x: 0.12           # onde +x, arkada -x
+  mass: 0.05
+laser:
+  x: 0.08           # base_link'e gore
+  y: 0.0
+  z: 0.11           # yerden 0.16 m: mobilyalarin hepsinden alcak
+  yaw: 0.0
+  samples: 360      # 1 derece aralik, 360 derece
+  range_min: 0.12
+  range_max: 8.0
+  rate: 10.0        # Hz
+limits:
+  max_linear: 0.5   # m/s
+  max_angular: 1.5  # rad/s

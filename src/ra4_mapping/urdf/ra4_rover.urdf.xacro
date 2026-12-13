@@ -1,0 +1,197 @@
+<?xml version="1.0"?>
+<!--
+  RA4 Rover: 2D haritalama icin diferansiyel surus robotu (BLMU7619 final, Soru 2).
+    - iki tahrikli teker (surekli eklem) + onde ve arkada surtunmesiz sarhos teker (kure)
+    - ustte 360 derece, GURULTUSUZ lazer tarayici (gpu_lidar, 1 derece, 0.12-8 m, 10 Hz)
+    - Gazebo eklentileri: DiffDrive (/cmd_vel), OdometryPublisher (gercek konum,
+      /ground_truth/odom), JointStatePublisher (teker acilari, RViz icin)
+  Olculer config/rover.yaml'dan okunur. base_link teker ekseninin ortasindadir.
+-->
+<robot name="ra4_rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="r" value="${xacro.load_yaml('$(find ra4_mapping)/config/rover.yaml')}"/>
+  <xacro:property name="ch" value="${r['chassis']}"/>
+  <xacro:property name="wh" value="${r['wheel']}"/>
+  <xacro:property name="cs" value="${r['caster']}"/>
+  <xacro:property name="lz" value="${r['laser']}"/>
+
+  <material name="rover_blue"><color rgba="0.20 0.35 0.65 1.0"/></material>
+  <material name="tyre_black"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="caster_gray"><color rgba="0.6 0.6 0.6 1.0"/></material>
+  <material name="laser_dark"><color rgba="0.15 0.15 0.18 1.0"/></material>
+
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0"
+             izz="${m*(x*x+y*y)/12}"/>
+  </xacro:macro>
+
+  <!-- ===================== Govde ===================== -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${ch['z']}" rpy="0 0 0"/>
+      <geometry><box size="${ch['length']} ${ch['width']} ${ch['height']}"/></geometry>
+      <material name="rover_blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${ch['z']}" rpy="0 0 0"/>
+      <geometry><box size="${ch['length']} ${ch['width']} ${ch['height']}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${ch['z']}" rpy="0 0 0"/>
+      <mass value="${ch['mass']}"/>
+      <xacro:box_inertia m="${ch['mass']}" x="${ch['length']}" y="${ch['width']}" z="${ch['height']}"/>
+    </inertial>
+  </link>
+
+  <!-- ===================== Tekerler ===================== -->
+  <xacro:macro name="wheel" params="side sign">
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${sign*wh['separation']/2} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wh['radius']}" length="${wh['width']}"/></geometry>
+        <material name="tyre_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wh['radius']}" length="${wh['width']}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${wh['mass']}"/>
+        <inertia ixx="${wh['mass']*(3*wh['radius']**2 + wh['width']**2)/12}" ixy="0" ixz="0"
+                 iyy="${wh['mass']*wh['radius']**2/2}" iyz="0"
+                 izz="${wh['mass']*(3*wh['radius']**2 + wh['width']**2)/12}"/>
+      </inertial>
+    </link>
+    <gazebo reference="${side}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" sign="1"/>
+  <xacro:wheel side="right" sign="-1"/>
+
+  <!-- ===================== Sarhos tekerler (surtunmesiz kure) ===================== -->
+  <xacro:macro name="caster" params="name x">
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${x} 0 ${cs['radius'] - wh['radius']}" rpy="0 0 0"/>
+    </joint>
+    <link name="${name}_link">
+      <visual>
+        <geometry><sphere radius="${cs['radius']}"/></geometry>
+        <material name="caster_gray"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${cs['radius']}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${cs['mass']}"/>
+        <inertia ixx="${2*cs['mass']*cs['radius']**2/5}" ixy="0" ixz="0"
+                 iyy="${2*cs['mass']*cs['radius']**2/5}" iyz="0"
+                 izz="${2*cs['mass']*cs['radius']**2/5}"/>
+      </inertial>
+    </link>
+    <gazebo reference="${name}_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:caster name="front_caster" x="${cs['x']}"/>
+  <xacro:caster name="rear_caster" x="${-cs['x']}"/>
+
+  <!-- ===================== Lazer tarayici ===================== -->
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="${lz['x']} ${lz['y']} ${lz['z']}" rpy="0 0 ${lz['yaw']}"/>
+  </joint>
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 -0.015" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.04"/></geometry>
+      <material name="laser_dark"/>
+    </visual>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
+  </link>
+  <gazebo reference="laser_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo reference="laser_link">
+    <!-- Gurultusuz lazer: <noise> bilerek yok (odev kosulu) -->
+    <sensor name="lidar" type="gpu_lidar">
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <update_rate>${lz['rate']}</update_rate>
+      <topic>/scan</topic>
+      <gz_frame_id>laser_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lz['samples']}</samples>
+            <resolution>1</resolution>
+            <min_angle>${-pi}</min_angle>
+            <max_angle>${pi - 2*pi/lz['samples']}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${lz['range_min']}</min>
+          <max>${lz['range_max']}</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== Gazebo eklentileri ===================== -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${wh['separation']}</wheel_separation>
+      <wheel_radius>${wh['radius']}</wheel_radius>
+      <max_linear_velocity>${r['limits']['max_linear']}</max_linear_velocity>
+      <min_linear_velocity>${-r['limits']['max_linear']}</min_linear_velocity>
+      <max_angular_velocity>${r['limits']['max_angular']}</max_angular_velocity>
+      <min_angular_velocity>${-r['limits']['max_angular']}</min_angular_velocity>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <min_linear_acceleration>-1.0</min_linear_acceleration>
+      <max_angular_acceleration>3.0</max_angular_acceleration>
+      <min_angular_acceleration>-3.0</min_angular_acceleration>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/model/ra4_rover/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+    </plugin>
+    <!-- Gercek konum (odevde izinli: "bilinen poz"). Modelin dunya pozunu yayinlar;
+         dunya cercevesi = harita cercevesi (map). -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>map</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame>
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <tf_topic>/ground_truth/tf</tf_topic>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>2</dimensions>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/rover/joint_states</topic>
+    </plugin>
+  </gazebo>
+</robot>

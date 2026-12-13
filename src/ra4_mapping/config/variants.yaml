@@ -1,0 +1,14 @@
+# Parametre karsilastirmasi: ayni kayitli surus her takimla yeniden haritalanir
+# (ros2 run ra4_mapping map_from_bag <bag>). Belirtilmeyen parametreler mapper.yaml'dan gelir.
+A_varsayilan: {}
+B_kaba_cozunurluk:          # 0.10 m hucre: 4 kat az hucre, daha hizli; ince engeller kalinlasir
+  resolution: 0.10
+C_kisa_menzil:              # ucuz bir lazer gibi 3.5 m: uzak duvarlar icin daha cok surus gerekir
+  range_limit: 3.5
+D_guclu_bos_kaniti:         # l_free = -0.40: yatik isinlar yuzey hucrelerini bosa cevirir
+  l_free: -0.40
+E_agresif_guncelleme:       # buyuk adimlar ve dar kirpma: hizli karar, tek olcume duyarli
+  l_occ: 2.0
+  l_free: -1.0
+  l_min: -2.0
+  l_max: 2.0
