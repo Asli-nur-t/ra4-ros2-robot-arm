@@ -339,15 +339,23 @@ class LevelClassifier:
     """Coklu esik + histerezis + onay sayaci ile 5 kademeli siniflandirici."""
 
     def __init__(self, boundaries: Sequence[float] = DEFAULT_BOUNDARIES,
-                 hysteresis: float = 1.5, confirm: int = 4):
+                 hysteresis: float = 1.5, confirm: int = 4,
+                 reflex_hysteresis: Optional[float] = 0.5):
+        """reflex_hysteresis: refleks kademesine (cok soguk / cok sicak) GIRIS icin
+        histerezis. Normal histerezisten kucuk tutulur: belirsizlikte tutmak yerine
+        geri cekilmek guvenli taraftir (fail-safe). None -> hysteresis ile ayni."""
         b = [float(v) for v in boundaries]
         if len(b) != len(LABELS) - 1 or any(x >= y for x, y in zip(b, b[1:])):
             raise ValueError('boundaries artan sirada 4 deger olmali')
         if not 0.0 <= hysteresis < min(y - x for x, y in zip(b, b[1:])) / 2:
             raise ValueError('hysteresis 0 ile en dar kademenin yarisi arasinda olmali')
+        hr = float(hysteresis) if reflex_hysteresis is None else float(reflex_hysteresis)
+        if not 0.0 <= hr <= hysteresis:
+            raise ValueError('reflex_hysteresis 0 ile hysteresis arasinda olmali')
         if not 1 <= int(confirm) <= 100:
             raise ValueError('confirm 1..100 olmali')
         self.boundaries, self.h, self.confirm = b, float(hysteresis), int(confirm)
+        self.h_reflex = hr
         self.reset()
 
     def reset(self):
@@ -355,11 +363,14 @@ class LevelClassifier:
         self._pending: Optional[int] = None
         self._count = 0
 
+    def _enter_margin(self, target: int) -> float:
+        return self.h_reflex if LABELS[target] in REFLEX_LABELS else self.h
+
     def _candidate(self, t: float) -> int:
-        lv, b, h = self.level, self.boundaries, self.h
-        while lv < len(b) and t >= b[lv] + h:
+        lv, b = self.level, self.boundaries
+        while lv < len(b) and t >= b[lv] + self._enter_margin(lv + 1):
             lv += 1
-        while lv > 0 and t <= b[lv - 1] - h:
+        while lv > 0 and t <= b[lv - 1] - self._enter_margin(lv - 1):
             lv -= 1
         return lv
 

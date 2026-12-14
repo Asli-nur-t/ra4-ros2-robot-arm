@@ -25,6 +25,7 @@ thermal_reflex:
     level_warm_max: 38.0
     level_hot_max: 50.0
     hysteresis: 1.5         # her sinirda +- histerezis
+    reflex_hysteresis: 0.5  # refleks kademesine giris icin daha dar (fail-safe: suphede geri cekil)
     confirm_count: 4        # kademe degisimi icin art arda olcum (20 Hz -> 0.2 s)
     settle_samples: 20      # olcum yuksekliginde karar icin olcum sayisi
 

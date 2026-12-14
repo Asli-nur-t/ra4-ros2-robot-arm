@@ -118,7 +118,8 @@ class ThermalReflex(Node):
             Kalman1D(p('kalman_process_var', 0.5, 1e-4, 100.0),
                      p('kalman_measurement_var', 1.0, 1e-4, 100.0)),
             LevelClassifier(boundaries, hysteresis=p('hysteresis', 1.5, 0.0, 5.0),
-                            confirm=int(p('confirm_count', 4, 1, 100))),
+                            confirm=int(p('confirm_count', 4, 1, 100)),
+                            reflex_hysteresis=p('reflex_hysteresis', 0.5, 0.0, 5.0)),
             settle_samples=int(p('settle_samples', 20, 1, 1000)))
 
         self.geom = load_geometry()

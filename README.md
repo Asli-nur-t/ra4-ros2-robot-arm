@@ -348,6 +348,16 @@ sunucusu kalmadığından emin olunur (kalırsa sonraki çalıştırma eski dün
 Sonuçlar `~/ra4_results/thermal/deney_<tarih>/` altına yazılır ve sonda özet basılır; özet
 sonradan `ros2 run ra4_thermal thermal_summary --dir <klasör>` ile yeniden alınabilir.
 
+### Gürültüye dayanıklılık çalışması (ROS gerektirmez)
+
+```bash
+ros2 run ra4_thermal thermal_noise_study           # ham / Kalman / simetrik / varsayılan
+```
+
+Hissedilen sıcaklık kademe sınırlarının iki yanına konur; her karar katmanının yanlış karar,
+yanlış refleks ve kaçırılan refleks sayıları basılır. Refleks kademesine giriş daha dar
+histerezisle yapılır (`reflex_hysteresis: 0.5`): belirsizlikte tutmak yerine geri çekilir.
+
 Her çalıştırma sonuç klasörüne nesne bazında bir CSV yazar ve `summary.csv`'ye
 bir satır ekler: doğru sınıflandırma oranı, doğru davranış oranı (reddedildi / doğru plaka),
 görev süresi. Süreler simülasyon saatiyle ölçülür.

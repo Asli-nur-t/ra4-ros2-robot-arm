@@ -33,6 +33,7 @@ setup(
             'thermal_summary = ra4_thermal.thermal_eval:summarize',
             'make_scene = ra4_thermal.thermal_eval:make_scene',
             'thermal_experiments = ra4_thermal.experiments:main',
+            'thermal_noise_study = ra4_thermal.noise_study:main',
         ],
     },
 )

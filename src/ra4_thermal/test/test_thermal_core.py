@@ -96,11 +96,38 @@ def test_level_classifier_hysteresis_and_confirmation():
     assert [c.update(36.0) for _ in range(3)][-1] == 'warm'
 
 
+def test_reflex_entry_uses_narrower_hysteresis():
+    c = LevelClassifier(confirm=2, hysteresis=1.5, reflex_hysteresis=0.5)
+    c.update(45.0)                                             # hot
+    assert [c.update(50.8) for _ in range(2)][-1] == 'very_hot'  # 50 + 0.5 yeterli
+    assert [c.update(49.0) for _ in range(3)][-1] == 'very_hot'  # cikis normal: 50 - 1.5
+    assert [c.update(48.0) for _ in range(2)][-1] == 'hot'
+    c = LevelClassifier(confirm=2, hysteresis=1.5, reflex_hysteresis=0.5)
+    c.update(10.0)                                             # cold
+    assert [c.update(4.3) for _ in range(2)][-1] == 'very_cold'
+    s = LevelClassifier(confirm=2, hysteresis=1.5, reflex_hysteresis=None)
+    s.update(45.0)
+    assert [s.update(50.8) for _ in range(3)][-1] == 'hot'      # simetrik: 51.5 gerekir
+
+
+def test_reflex_not_missed_near_boundary():
+    """Sinira 2 C yakin, sigma 1 C: refleks gerektiren nesne hic tutulmamali."""
+    rng = random.Random(7)
+    w = math.exp(-MotionHeights().probe / 0.06)
+    for felt, label in ((50.0 + 2.0, 'very_hot'), (5.0 - 2.0, 'very_cold')):
+        temp = 22.0 + (felt - 22.0) / w
+        for _ in range(200):
+            dec, _ = _simulate_probe(_obj(temp=temp, label=label), rng)
+            assert dec == label
+
+
 def test_level_classifier_rejects_bad_config():
     with pytest.raises(ValueError):
         LevelClassifier(boundaries=(5, 18, 38))
     with pytest.raises(ValueError):
         LevelClassifier(hysteresis=8.0)
+    with pytest.raises(ValueError):
+        LevelClassifier(hysteresis=1.0, reflex_hysteresis=1.5)
 
 
 # ------------------------------------------------------------ uctan uca karar (cevrimdisi)
