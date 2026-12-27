@@ -457,8 +457,8 @@ $l = \log\frac{p}{1-p}$, başlangıçta $l = 0$ ($p = 0.5$, bilinmiyor). Her tar
 
 | Hücre | Güncelleme | Anlamı |
 |---|---|---|
-| Işının geçtiği hücreler (son hücre hariç) | $l \mathrel{+}= l_{free} = -0.25$ | burada engel yok: **boş** kanıtı |
-| Işının bittiği hücre | $l \mathrel{+}= l_{occ} = +0.85$ | engel yüzeyi: **dolu** kanıtı |
+| Işının geçtiği hücreler (son hücre hariç) | $l \leftarrow l - 0.25$ ($l_{free}$) | burada engel yok: **boş** kanıtı |
+| Işının bittiği hücre | $l \leftarrow l + 0.85$ ($l_{occ}$) | engel yüzeyi: **dolu** kanıtı |
 | Çarpmayan ışın (+∞ ya da menzil sınırında) | menzil sınırına kadar $l_{free}$, dolu hücre yok | açık alan |
 | NaN ya da `range_min`'den kısa | yok sayılır | geçersiz ölçüm |
 | Hiç ışın geçmemiş hücre | dokunulmaz | **bilinmiyor** (−1) |
@@ -476,7 +476,7 @@ yatık gelen ışınlar bu hücrenin boş yarısından geçip onu "boş" diye i�
 kanıtı kadar güçlü olursa (ör. −0.40), duvar boyunca giden robotun gördüğü yüzey hücreleri
 zamanla boşa döner ve duvar haritada incelir ya da kopar (aşağıdaki D takımı). −0.25 ile bir
 hücre, görülmelerinin yaklaşık %23'ünde ışın ucu olmuşsa dolu kalır
-($0.85\,h - 0.25\,(1-h) > 0 \Rightarrow h > 0.23$).
+($0.85 \cdot h - 0.25 \cdot (1-h) > 0 \Rightarrow h > 0.23$).
 
 ### Topic'ler
 
@@ -609,7 +609,7 @@ $(q_x, q_y, q_z, q_w)$ olarak verir. Düzlemde yalnızca düşey eksen etrafınd
 gerekir:
 
 ```math
-\psi = \operatorname{atan2}\big(2(q_w q_z + q_x q_y),\ 1 - 2(q_y^2 + q_z^2)\big)
+\psi = \mathrm{atan2}\big(2(q_w q_z + q_x q_y),\ 1 - 2(q_y^2 + q_z^2)\big)
 ```
 
 **2. Taramanın zamanındaki konum** (`grid_mapping.py` 235–254, `PoseBuffer.at`). Tarama ve
@@ -618,7 +618,7 @@ anlarında ise:
 
 ```math
 w = \frac{t - t_0}{t_1 - t_0},\quad x = x_0 + w(x_1 - x_0),\quad y = y_0 + w(y_1 - y_0),\quad
-\psi = \psi_0 + w\,\operatorname{atan2}\big(\sin(\psi_1-\psi_0),\ \cos(\psi_1-\psi_0)\big)
+\psi = \psi_0 + w\,\mathrm{atan2}\big(\sin(\psi_1-\psi_0),\ \cos(\psi_1-\psi_0)\big)
 ```
 
 `atan2` kısmı açı farkını −180°…180° aralığına getirir (179°'den −179°'ye fark 2°'dir, 358° değil).
@@ -670,7 +670,7 @@ hücreyi boş kümesinden çıkarır. Küme kullanıldığı için bir hücre bi
 sayılır.
 
 **8. Log-odds güncellemesi ve kırpma** (`grid_mapping.py` 168–177). Boş kümesine
-$L \mathrel{+}= -0.25$ (171), dolu kümesine $L \mathrel{+}= 0.85$ (175); sonra $L \in [-4, 4]$ (177).
+$L \leftarrow L - 0.25$ (171), dolu kümesine $L \leftarrow L + 0.85$ (175); sonra $L \in [-4, 4]$ (177).
 
 **9. Olasılık ve `/map`** (`grid_mapping.py` 182–189, `occupancy_mapper.py` 98–110).
 $p = 1 - 1/(1 + e^{L})$; `/map` değeri $\mathrm{round}(100p)$, hiç görülmemiş hücre −1. Dizi satır
@@ -724,7 +724,7 @@ z = h_0 + h_1 + l_2\cos q_2 + l_3\cos(q_2{+}q_3) + l_4\cos(q_2{+}q_3{+}q_4)
 ```
 
 **3. Sensör noktası** (`kinematics.py` 156–163, `tool_point`; çağrı `virtual_thermo_sensor.py` 78):
-$p_s = p_{\text{tool0}} + 0.012\,z_{\text{tool}}$ (avuç yüzü).
+$p_s = p_{\text{tool0}} + 0.012 \cdot z_{\text{tool}}$ (avuç yüzü).
 
 **4. Nesne yüzeyine mesafe** (`thermal_core.py` 258–269; en yakın nesne 285–291):
 
@@ -747,13 +747,13 @@ duruşunda (PROBE).
 | Adım | Hesap | Sonuç |
 |---|---|---|
 | Eklem açıları (ters kinematik) | — | q = (14.04°, 56.37°, 89.50°, 34.13°) |
-| Taban açısı | $\operatorname{atan2}(0.10, 0.40)$ | 14.04° |
+| Taban açısı | $\mathrm{atan2}(0.10, 0.40)$ | 14.04° |
 | Araç ekseni | $q_2 + q_3 + q_4$ | 180°: dik aşağı, $z_{\text{tool}} = (0, 0, -1)$ |
 | Yatay uzanım | $0.32\sin 56.37° + 0.26\sin 145.87° + 0.11\sin 180°$ | 0.4123 m |
 | tool0 | $0.4123\cos 14.04°$; $0.4123\sin 14.04°$; $0.25 + 0.1772 - 0.2152 - 0.11$ | (0.400, 0.100, 0.102) m |
 | Sensör | $z = 0.102 - 0.012$ | (0.400, 0.100, 0.090) m |
 | Mesafe | $d_r = 0$, $d_z = 0.090 - 0.070$ | 0.020 m |
-| Sıcaklık | $22 + 54.5\,e^{-0.02/0.06} = 22 + 54.5\cdot 0.7165$ | 61.05 °C (+ gürültü) |
+| Sıcaklık | $22 + 54.5 \cdot e^{-0.02/0.06} = 22 + 54.5\cdot 0.7165$ | 61.05 °C (+ gürültü) |
 
 **6. Kalman filtresi** (`thermal_core.py` 322–331):
 
