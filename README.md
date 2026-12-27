@@ -5,7 +5,7 @@ kolun URDF/Xacro modeli, Gazebo simülasyonu, ros2_control ile eklem kontrolü, 
 analizi, hareket dizisi ve sensör görselleştirmesi. Final projesinde (Soru 1) kola sanal bir
 sıcaklık sensörü, iki çeneli kıskaç ve insan benzeri **sıcaklık refleksi** eklendi: bkz. [Final — Soru 1](#final--soru-1-sıcaklık-refleksi).
 Soru 2'de diferansiyel sürüşlü **RA4 Rover** ve kendi yazdığımız log-odds haritalama düğümüyle
-odalı bir dairenin 2D doluluk haritası çıkarıldı: bkz. [Final — Soru 2](#final--soru-2-2d-doluluk-izgarası-haritalama).
+odalı bir dairenin 2D doluluk haritası çıkarıldı: bkz. [Final — Soru 2](#final--soru-2-2d-doluluk-ızgarası-haritalama).
 
 | | |
 |---|---|
@@ -13,6 +13,12 @@ odalı bir dairenin 2D doluluk haritası çıkarıldı: bkz. [Final — Soru 2](
 | **Aktif eklem** | 4 döner eklem (taban, omuz, dirsek, bilek) |
 | **Sensörler** | Bilekte IMU (100 Hz) ve kamera (320×240, 10 Hz); eklem durumları; uç efektör konumu |
 | **Ortam** | Ubuntu 26.04 arm64 (VMware Fusion, Apple M4), ROS 2 Lyrical, Gazebo Jetty (gz-sim 10) |
+
+**İçindekiler**
+
+- Vize: [1. Robot tasarımı](#1-robot-tasarımı) · [2. Paketler](#2-paketler) · [3. Kurulum](#3-kurulum) · [4. Çalıştırma](#4-çalıştırma) · [5. Tasarım kararları](#5-tasarım-kararları) · [6. Sorun giderme](#6-sorun-giderme)
+- Final: [Soru 1 — Sıcaklık refleksi](#final--soru-1-sıcaklık-refleksi) · [Soru 2 — 2D haritalama](#final--soru-2-2d-doluluk-ızgarası-haritalama)
+- [Hesaplar: kodda adım adım](#hesaplar-kodda-adım-adım) (kutupsal → kartezyen, Bresenham, log-odds, düz kinematik, Kalman) ve [hesapların kodda yeri](#hesapların-kodda-yeri)
 
 ## 1. Robot tasarımı
 
@@ -170,6 +176,15 @@ Birim testleri: `colcon test --packages-select ra4_control && colcon test-result
   `pkill -9 -f gz-sim-main; pgrep -af gz` (çıktı boş olmalı), sonra tekrar başlat.
 - Ağdaki başka bilgisayarların ROS topic'lerini görmemesi için:
   `export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`
+- **`[gazebo-1] Killed`** (dünya yüklenmeden): işletim sistemi belleği yetmediği için Gazebo'yu
+  kapatmıştır. `sudo dmesg | grep -i "killed process"` ile doğrulanır. Sanal makinedeki tarayıcı
+  gibi büyük programları kapatıp yeniden başlatın.
+- **`Command of at least one joint is out of limits`** satırları zararsızdır: ros2_control,
+  eklemin hız sınırından hızlı istenen bir hareketi sınıra indirir ve bunu ERROR olarak yazar
+  (çene için 4 rad/s, yani 10 ms'de en fazla 0.04 rad). Eklem yine hedefe gider.
+- **Kol Gazebo'da kayboldu**: fizik çözücüsü kararsızlaşıp eklem açıları NaN olmuştur. Düğümler
+  bu durumda `Eklem acilari gecersiz (NaN/inf)` hatası yazar ve bu değerleri kullanmaz.
+  Simülasyonu kapatıp (`gzkill`) yeniden başlatın.
 
 ## Final — Soru 1: Sıcaklık refleksi
 
@@ -287,7 +302,11 @@ alanlarını okumaz.
 konumunu düz kinematikle hesaplayıp nesneyi Gazebo'da `/world/ra4_world/set_pose` servisiyle
 (ros_gz_bridge üzerinden) 10 Hz'de oraya taşır; bırakınca nesne plakada kalır. Sebep: Gazebo'da
 çene–nesne teması nesneyi kaydırıp fırlatabiliyor; canlı demoda güvenilir olması için bu yol
-seçildi. Çene ve avuçta çarpışma geometrisi yoktur.
+seçildi. Çene ve avuçta çarpışma geometrisi yoktur. Görev nesnelerinde de yoktur (bırakma
+plakalarında olduğu gibi): nesneler statik ve taşıma kinematik olduğu için çarpışma bir işe
+yaramaz; kol statik bir nesneye değdiğinde ise fizik çözücüsü kararsızlaşıp modeli yok
+edebiliyordu. Aynı sebeple çene ekleminin sınırı komut aralığından 0.1 rad geniştir
+(komutlar −0.45…0.8, sınır −0.55…0.9): çeneler hiçbir zaman sert durağa itilmez.
 
 Bırakma plakalarında üç yuva **radyal** doğrultuda dizilidir (merkez, iç, dış; 6.5 cm arayla).
 Kıskacın çeneleri teğet yönde açıldığı için açık çene yandaki nesnenin içinden geçmez.
@@ -347,6 +366,23 @@ Her yerleşim ayrı bir `ros2 launch` olarak çalışır; bitince süreç grubu 
 sunucusu kalmadığından emin olunur (kalırsa sonraki çalıştırma eski dünyaya bağlanıp takılır).
 Sonuçlar `~/ra4_results/thermal/deney_<tarih>/` altına yazılır ve sonda özet basılır; özet
 sonradan `ros2 run ra4_thermal thermal_summary --dir <klasör>` ile yeniden alınabilir.
+
+Tek bir çalıştırmanın değerlendirici çıktısı (seed 1, Gazebo):
+
+```text
+SONUC  senaryo=scene_seed1  dogru siniflandirma=8/8 (100.0%)  dogru davranis=8/8  gorev suresi=139.18 s
+  OK  obj_8  gercek=cold      (   7.9 C) tahmin=cold      islem=cold      hissedilen=12.15
+  OK  obj_5  gercek=very_hot  (  76.5 C) tahmin=very_hot  islem=rejected  hissedilen=53.69
+  OK  obj_7  gercek=warm      (  34.4 C) tahmin=warm      islem=warm      hissedilen=31.26
+  OK  obj_1  gercek=warm      (  31.3 C) tahmin=warm      islem=warm      hissedilen=28.94
+  OK  obj_3  gercek=very_cold (  -9.8 C) tahmin=very_cold islem=rejected  hissedilen=2.51
+  OK  obj_2  gercek=very_hot  (  92.4 C) tahmin=very_hot  islem=rejected  hissedilen=53.69
+  OK  obj_4  gercek=hot       (  51.4 C) tahmin=hot       islem=hot       hissedilen=42.81
+  OK  obj_6  gercek=very_cold ( -18.1 C) tahmin=very_cold islem=rejected  hissedilen=2.5
+```
+
+Çok sıcak ve çok soğuk nesnelerde "hissedilen" değer, refleksin tetiklendiği andaki (iniş
+sırasındaki) filtrelenmiş değerdir; tutulabilir nesnelerde ölçüm yüksekliğindeki (2 cm) değerdir.
 
 ### Gürültüye dayanıklılık çalışması (ROS gerektirmez)
 
@@ -427,7 +463,8 @@ Yayında hücre değeri $p = 1 - 1/(1 + e^{l})$ ile 0–100 arası olasılıktı
 yatık gelen ışınlar bu hücrenin boş yarısından geçip onu "boş" diye işaretler. Boş kanıtı dolu
 kanıtı kadar güçlü olursa (ör. −0.40), duvar boyunca giden robotun gördüğü yüzey hücreleri
 zamanla boşa döner ve duvar haritada incelir ya da kopar (aşağıdaki D takımı). −0.25 ile bir
-hücre, görülmelerinin yaklaşık %25'inde ışın ucu olmuşsa dolu kalır.
+hücre, görülmelerinin yaklaşık %23'ünde ışın ucu olmuşsa dolu kalır
+($0.85\,h - 0.25\,(1-h) > 0 \Rightarrow h > 0.23$).
 
 ### Topic'ler
 
@@ -508,10 +545,253 @@ yüzden %100 beklenmez.
 
 Gazebo'suz doğrulama: birim testlerindeki sentetik sürüş (aynı düzen, gürültüsüz ışın izleme,
 bütün odalar, 2534 tarama) A takımıyla kapsama %99.1, dolu kesinlik 1.00, duyarlılık 0.90,
-F1 0.95, ortalama hata 0.5 cm verdi. B 0.94, C 0.95, D 0.89, E 0.85 F1 verdi. Rapor için
-sayılar Gazebo'daki gerçek sürüşten alınmalıdır.
+F1 0.95, ortalama hata 0.5 cm verdi. B 0.94, C 0.95, D 0.89, E 0.85 F1 verdi.
+
+**Gazebo sonuçları.** Sürüş 1 canlı haritalandı ve kaydedildi (`harita`, `harita_nav2`):
+
+| Kapsama | Boş doğruluğu | Dolu kesinlik | Dolu duyarlılık | F1 | Hücre doğruluğu | Ort. / maks. hata |
+|---|---|---|---|---|---|---|
+| 0.998 | 0.983 | 1.000 | 0.934 | 0.966 | 0.977 | 1.78 / 25.5 cm |
+
+3097 dolu hücrenin %99'u gerçek yüzeye en fazla 1 hücre (5 cm) uzaklıktadır; 10 cm'den uzak
+yalnızca 9 hücre vardır. Bunlar masa–duvar ve dolap–duvar arasındaki 2.5 cm'lik aralıklardadır:
+lazer aralıktan sızıp arkadaki duvarı görür, 5 cm'lik gerçek harita ise aralığı gösteremez.
+
+Sürüş 2 bag olarak kaydedildi (5218 tarama, ≈9 dk) ve `map_from_bag` ile beş takımla yeniden
+haritalandı (hepsinde dolu kesinlik 1.000, kapsama 0.996–0.998):
+
+| Takım | Boş doğruluğu | Dolu duyarlılık | F1 | Hücre doğruluğu | Ort. hata | ms/tarama |
+|---|---|---|---|---|---|---|
+| A varsayılan | 0.987 | 0.932 | 0.965 | 0.978 | 1.25 cm | 4.8 |
+| B 0.10 m | 0.972 | 0.964 | 0.982 | 0.960 | 1.98 cm | 3.5 |
+| C 3.5 m | 0.996 | 0.939 | 0.968 | 0.985 | 0.81 cm | 4.4 |
+| D $l_{free}$ −0.40 | 0.977 | 0.875 | 0.933 | 0.970 | 1.15 cm | 5.2 |
+| E agresif | 0.972 | 0.793 | 0.884 | 0.969 | 1.18 cm | 4.9 |
+
+B'nin yüksek F1'i yanıltıcıdır: 1 hücrelik tolerans orada 10 cm'dir. D ve E, boş kanıtının dolu
+kanıtından zayıf tutulması gerektiğini sayılarla gösterir.
 
 Birim testleri: `colcon test --packages-select ra4_mapping && colcon test-result --verbose`
+
+## Hesaplar: kodda adım adım
+
+Bu bölüm, iki sorunun hesaplarını kodla birlikte adım adım anlatır. Parantez içindeki yerler
+dosya ve satır numaralarıdır; GitHub'da dosyayı açıp adresin sonuna `#L154-L156` eklemek o
+satırları vurgular. Tam liste: [Hesapların kodda yeri](#hesapların-kodda-yeri).
+
+### Soru 2: bir lazer ışını haritaya nasıl işlenir
+
+Aşağıdaki adımlar her taramada (10 Hz) ve taramadaki 360 ışının her biri için yapılır
+(`src/ra4_mapping/ra4_mapping/`).
+
+**1. Robotun yönü: kuaterniyondan açıya** (`occupancy_mapper.py` 74–77, `grid_mapping.py`
+209–210). `/ground_truth/odom` konumu $(x, y)$ ve yönelimi bir kuaterniyon
+$(q_x, q_y, q_z, q_w)$ olarak verir. Düzlemde yalnızca düşey eksen etrafındaki dönme (yaw)
+gerekir:
+
+```math
+\psi = \operatorname{atan2}\big(2(q_w q_z + q_x q_y),\ 1 - 2(q_y^2 + q_z^2)\big)
+```
+
+**2. Taramanın zamanındaki konum** (`grid_mapping.py` 235–254, `PoseBuffer.at`). Tarama ve
+konum mesajları aynı anda gelmez. Taramanın zamanı $t$, komşu iki konum $t_0$ ve $t_1$
+anlarında ise:
+
+```math
+w = \frac{t - t_0}{t_1 - t_0},\quad x = x_0 + w(x_1 - x_0),\quad y = y_0 + w(y_1 - y_0),\quad
+\psi = \psi_0 + w\,\operatorname{atan2}\big(\sin(\psi_1-\psi_0),\ \cos(\psi_1-\psi_0)\big)
+```
+
+`atan2` kısmı açı farkını −180°…180° aralığına getirir (179°'den −179°'ye fark 2°'dir, 358° değil).
+0.1 s içinde konum yoksa tarama atlanır.
+
+**3. Lazerin haritadaki konumu** (`grid_mapping.py` 201–206, `sensor_pose`; çağrı
+`occupancy_mapper.py` 93). Lazer robot merkezinin 8 cm önündedir (`config/rover.yaml`:
+$l_x = 0.08,\ l_y = 0,\ l_\psi = 0$):
+
+```math
+x_s = x + l_x\cos\psi - l_y\sin\psi,\qquad y_s = y + l_x\sin\psi + l_y\cos\psi,\qquad \psi_s = \psi + l_\psi
+```
+
+**4. Kutupsal koordinattan kartezyene** (`grid_mapping.py` 142 ve 154–156). `LaserScan` her
+ışın için yalnızca bir mesafe $r_i$ verir; ölçüm kutupsaldır (mesafe, açı). Açı mesajda tek
+tek yazmaz, ışının sıra numarasından hesaplanır:
+$\theta_i$ = `angle_min` + $i$ · `angle_increment` (bizde $-\pi$, 1° = 0.01745 rad,
+360 ışın). Lazerin kendi çerçevesinde ışının ucu:
+
+```math
+x_L = r_i\cos\theta_i,\qquad y_L = r_i\sin\theta_i
+```
+
+Haritaya taşımak için $\psi_s$ kadar döndürüp $(x_s, y_s)$ kadar ötelemek gerekir:
+$x_e = x_s + x_L\cos\psi_s - y_L\sin\psi_s$, $y_e = y_s + x_L\sin\psi_s + y_L\cos\psi_s$.
+$\cos(a+b)$ ve $\sin(a+b)$ açılımları bu iki adımı birleştirir; kod kısa yazımı kullanır:
+
+```math
+x_e = x_s + r_i\cos(\psi_s + \theta_i),\qquad y_e = y_s + r_i\sin(\psi_s + \theta_i)
+```
+
+**5. Metreden hücreye** (`grid_mapping.py` 122–124, `to_cell`). Dizinin sol alt köşesi
+$(x_0, y_0) = (-7, -5)$ m, hücre boyu $\Delta = 0.05$ m:
+
+```math
+c_x = \left\lfloor \frac{x - x_0}{\Delta} \right\rfloor,\qquad c_y = \left\lfloor \frac{y - y_0}{\Delta} \right\rfloor
+```
+
+**6. Işının geçtiği hücreler: Bresenham** (`grid_mapping.py` 91–108, çağrı 158). Lazerin
+hücresinden ışının bittiği hücreye düz çizgi çizilir. Algoritma yalnızca tam sayı toplama ve
+karşılaştırma kullanır: her adımda x, y ya da ikisi birden bir hücre ilerler; `err` çizilen
+hücrelerin gerçek doğrudan ne kadar saptığını tutar ve hangi yöne ilerleneceğini seçer.
+
+**7. Boş ve dolu hücreler** (`grid_mapping.py` 146–167). Işın bir yüzeye çarptıysa yolun son
+hücresi dolu kümesine (164), öncekiler boş kümesine (166) eklenir: **boş alanlar burada
+işaretlenir**. Çarpmayan ışın (≥ 8 m ya da sonsuz) 8 m'ye kadar yalnızca boş hücre üretir;
+0.12 m'den kısa ya da NaN ölçüm atlanır. Satır 167 aynı taramada hem boş hem dolu görülen
+hücreyi boş kümesinden çıkarır. Küme kullanıldığı için bir hücre bir taramada en fazla bir kez
+sayılır.
+
+**8. Log-odds güncellemesi ve kırpma** (`grid_mapping.py` 168–177). Boş kümesine
+$L \mathrel{+}= -0.25$ (171), dolu kümesine $L \mathrel{+}= 0.85$ (175); sonra $L \in [-4, 4]$ (177).
+
+**9. Olasılık ve `/map`** (`grid_mapping.py` 182–189, `occupancy_mapper.py` 98–110).
+$p = 1 - 1/(1 + e^{L})$; `/map` değeri $\mathrm{round}(100p)$, hiç görülmemiş hücre −1. Dizi satır
+satır düzenlenir: indeks $= c_y \cdot 280 + c_x$. Orijin ve çözünürlük mesajın `info` alanına
+yazılır; RViz hücreleri metreye bu bilgiyle geri çevirir.
+
+**Sayısal örnek.** Robot (1.20, −0.50) m'de, 30°'ye dönük; 120 numaralı ışın 2.00 m'de bir
+duvara çarpıyor. `update()` fonksiyonuna yalnızca bu ışını içeren bir tarama verilerek kodla
+doğrulandı.
+
+| Adım | Hesap | Sonuç |
+|---|---|---|
+| 3. Lazerin konumu | $1.20 + 0.08\cos 30°$; $-0.50 + 0.08\sin 30°$ | (1.2693, −0.4600) m, ψ_s = 30° |
+| 4. Işının açısı | $\theta_{120} = -180° + 120\cdot 1°$ | −60° |
+| 4. Lazer çerçevesinde uç | $2\cos(-60°)$; $2\sin(-60°)$ | (1.000, −1.732) m |
+| 4. Haritada uç | $1.2693 + 2\cos(-30°)$; $-0.46 + 2\sin(-30°)$ | (3.0013, −1.4600) m |
+| 5. Lazerin hücresi | $\lfloor 165.39 \rfloor$; $\lfloor 90.8 \rfloor$ | (165, 90) |
+| 5. Uç hücre | $\lfloor 200.03 \rfloor$; $\lfloor 70.8 \rfloor$ | (200, 70) |
+| 6. Bresenham | (165,90) → (166,89) → (167,89) → … → (199,71) → (200,70) | 36 hücre |
+| 7. Ayırma | ilk 35 hücre boş, son hücre dolu | 35 boş, 1 dolu |
+| 8–9. Log-odds → olasılık → /map | boş: −0.25 → 0.438 → 44; dolu: +0.85 → 0.701 → 70 | |
+| 9. `/map` dizisindeki yeri | $70\cdot 280 + 200$ | 19800 |
+
+Kontrol (iki adımlı yazım): $x_e = 1.2693 + 1.000\cos 30° - (-1.732)\sin 30° = 3.0013$ m.
+
+**Bir hücre kaç kez görülünce boş/dolu sayılır?** Dolu eşiği $p \ge 0.65 \Leftrightarrow L \ge 0.62$:
+tek çarpma (0.85) yeter. Boş eşiği $p \le 0.25 \Leftrightarrow L \le -1.10$: 5 kez boş görülmeli
+($-1.25$, $p = 0.22$). Arada kalan hücreler kaydedilen haritada gri (bilinmiyor) kalır.
+
+### Soru 1: eklem açılarından okunan sıcaklığa
+
+Sensör düğümü bu adımları her 50 ms'de bir yapar (`src/ra4_control/ra4_control/kinematics.py`,
+`src/ra4_thermal/ra4_thermal/`).
+
+**1. Eklem açıları** `/joint_states`'ten: $q = (q_1, q_2, q_3, q_4)$ (`virtual_thermo_sensor.py` 70–73).
+
+**2. Düz kinematik** (`kinematics.py` 118–135). Ardışık homojen dönüşümlerin çarpımı; $q_1$
+taban dönüşü ($z$), $q_2$–$q_4$ omuz, dirsek, bilek ($y$):
+
+```math
+T = \mathrm{Trans}(0,0,h_0)R_z(q_1)\ \mathrm{Trans}(0,0,h_1)R_y(q_2)\ \mathrm{Trans}(0,0,l_2)R_y(q_3)\ \mathrm{Trans}(0,0,l_3)R_y(q_4)\ \mathrm{Trans}(0,0,l_4)
+```
+
+$h_0 = 0.08,\ h_1 = 0.17,\ l_2 = 0.32,\ l_3 = 0.26,\ l_4 = 0.11$ m. $T$'nin son sütunu tool0'ın
+konumu, üçüncü sütunu araç ekseni $z_{\text{tool}}$'dur. Kapalı form (`kinematics.py` 142–149; testte
+matris çarpımıyla karşılaştırılır):
+
+```math
+r = l_2\sin q_2 + l_3\sin(q_2{+}q_3) + l_4\sin(q_2{+}q_3{+}q_4),\quad x = r\cos q_1,\quad y = r\sin q_1,\quad
+z = h_0 + h_1 + l_2\cos q_2 + l_3\cos(q_2{+}q_3) + l_4\cos(q_2{+}q_3{+}q_4)
+```
+
+**3. Sensör noktası** (`kinematics.py` 156–163, `tool_point`; çağrı `virtual_thermo_sensor.py` 78):
+$p_s = p_{\text{tool0}} + 0.012\,z_{\text{tool}}$ (avuç yüzü).
+
+**4. Nesne yüzeyine mesafe** (`thermal_core.py` 258–269; en yakın nesne 285–291):
+
+```math
+d_r = \max\!\big(0,\ \sqrt{(x_s-x_o)^2+(y_s-y_o)^2} - R\big),\qquad
+d_z = \begin{cases} z_s - z_{\text{üst}} & z_s > z_{\text{üst}} \\ z_{\text{alt}} - z_s & z_s < z_{\text{alt}} \\ 0 & \text{yan taraf} \end{cases},\qquad
+d = \sqrt{d_r^2 + d_z^2}
+```
+
+**5. Sıcaklık ve gürültü** (`thermal_core.py` 293–304). $d > 0.12$ m ise ölçüm geçersizdir
+(NaN, varyans 0; `virtual_thermo_sensor.py` 79–91). Değilse:
+
+```math
+T = T_{\text{ortam}} + (T_{\text{nesne}} - T_{\text{ortam}})\,e^{-d/\lambda} + \mathcal{N}(0, \sigma^2),\qquad \lambda = 0.06\ \text{m},\ \sigma = 1\ °\text{C}
+```
+
+**Sayısal örnek.** Nesne (0.40, 0.10) m'de, yarıçap 0.025 m, boy 0.07 m, 76.5 °C; kol ölçüm
+duruşunda (PROBE).
+
+| Adım | Hesap | Sonuç |
+|---|---|---|
+| Eklem açıları (ters kinematik) | — | q = (14.04°, 56.37°, 89.50°, 34.13°) |
+| Taban açısı | $\operatorname{atan2}(0.10, 0.40)$ | 14.04° |
+| Araç ekseni | $q_2 + q_3 + q_4$ | 180°: dik aşağı, $z_{\text{tool}} = (0, 0, -1)$ |
+| Yatay uzanım | $0.32\sin 56.37° + 0.26\sin 145.87° + 0.11\sin 180°$ | 0.4123 m |
+| tool0 | $0.4123\cos 14.04°$; $0.4123\sin 14.04°$; $0.25 + 0.1772 - 0.2152 - 0.11$ | (0.400, 0.100, 0.102) m |
+| Sensör | $z = 0.102 - 0.012$ | (0.400, 0.100, 0.090) m |
+| Mesafe | $d_r = 0$, $d_z = 0.090 - 0.070$ | 0.020 m |
+| Sıcaklık | $22 + 54.5\,e^{-0.02/0.06} = 22 + 54.5\cdot 0.7165$ | 61.05 °C (+ gürültü) |
+
+**6. Kalman filtresi** (`thermal_core.py` 322–331):
+
+```math
+P^- = P + Q,\qquad K = \frac{P^-}{P^- + R},\qquad x \leftarrow x + K(z - x),\qquad P \leftarrow (1-K)P^-
+```
+
+$Q = 0.5$, $R = \sigma^2 = 1$; ilk ölçümde $x = z$, $P = R$.
+
+| Ölçüm | z (°C) | $P^-$ | K | x | P |
+|---|---|---|---|---|---|
+| 1 | 61.8 | — | — | 61.80 | 1.00 |
+| 2 | 60.2 | 1.50 | 0.600 | 60.84 | 0.60 |
+| 3 | 62.0 | 1.10 | 0.524 | 61.45 | 0.52 |
+| 4 | 60.7 | 1.02 | 0.506 | 61.07 | 0.51 |
+
+Ölçümler 1.8 °C oynarken tahmin gerçek değere (61.05 °C) 0.02 °C yaklaşır; K 0.5'e yerleşir.
+
+**7. Kademe kararı** (`thermal_core.py` 366–390 ve 423–437). Tahmin 61.07 °C ≥ 50 + 0.5 →
+aday çok sıcak; aday art arda 4 ölçümde aynı kalırsa kademe değişir. Refleks kademeleri hemen
+karar olur; tutulabilir kademelerde ölçüm yüksekliğinde 20 ölçüm beklenir.
+
+### Hesapların kodda yeri
+
+| Hesap | Dosya | Satır |
+|---|---|---|
+| **Soru 1** | | |
+| Eklem açılarını okuma | `ra4_thermal/virtual_thermo_sensor.py` | 70–73 |
+| Homojen dönüşüm matrisleri (Trans, R_z, R_y) | `ra4_control/kinematics.py` | 81–100 |
+| Düz kinematik (matris çarpımı) | `ra4_control/kinematics.py` | 118–135 |
+| Kapalı form | `ra4_control/kinematics.py` | 142–149 |
+| Sensör noktası | `ra4_control/kinematics.py`; çağrı `virtual_thermo_sensor.py` | 156–163; 78 |
+| Ters kinematik | `ra4_control/kinematics.py` | 165–207 |
+| Silindir yüzeyine mesafe; en yakın nesne | `ra4_thermal/thermal_core.py` | 258–269; 285–291 |
+| Sıcaklık formülü ve Gauss gürültüsü | `ra4_thermal/thermal_core.py` | 293–304 |
+| Geçersiz ölçüm (NaN, varyans 0) | `ra4_thermal/virtual_thermo_sensor.py` | 79–91 |
+| Kalman filtresi | `ra4_thermal/thermal_core.py` | 322–331 |
+| Histerezis ve onay sayısı | `ra4_thermal/thermal_core.py` | 366–390 |
+| Refleks / tutma kararı | `ra4_thermal/thermal_core.py` | 423–437 |
+| Ölçüm gelmezse `NO_READING` | `ra4_thermal/thermal_reflex.py` | 560–565 |
+| **Soru 2** (`ra4_mapping/`) | | |
+| Konum mesajını alma | `occupancy_mapper.py` | 74–77 |
+| Kuaterniyon → yaw | `grid_mapping.py` | 209–210 |
+| Taramanın zamanına ara değerleme | `grid_mapping.py` | 235–254 |
+| Lazerin haritadaki konumu | `grid_mapping.py`; çağrı `occupancy_mapper.py` | 201–206; 93 |
+| Işın açısı $\theta_i$ | `grid_mapping.py` | 142 |
+| Çarpan / menzil dışı / geçersiz ışın | `grid_mapping.py` | 146–150 |
+| Kutupsal → kartezyen | `grid_mapping.py` | 154–156 |
+| Metre → hücre | `grid_mapping.py` | 122–124 |
+| Bresenham | `grid_mapping.py` | 91–108 |
+| Boş ve dolu hücre kümeleri | `grid_mapping.py` | 159–167 |
+| Log-odds toplama ve kırpma | `grid_mapping.py` | 168–177 |
+| Olasılık ve `/map` değerleri | `grid_mapping.py` | 182–189 |
+| `/map` mesajı | `occupancy_mapper.py` | 98–110 |
+| Kayıt: üç sınıf ve PGM | `map_io.py` | 21–41 |
+| Karşılaştırma ölçütleri | `map_eval.py` | 60–89 |
+| Engel yüzeyi ve 1 hücrelik tolerans | `map_eval.py` | 23–47 |
 
 ## Lisans
 
