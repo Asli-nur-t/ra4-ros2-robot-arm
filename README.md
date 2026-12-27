@@ -270,8 +270,8 @@ For every beam, the cells from the lidar to the beam's end are found with **Bres
 
 | Cell | Update | Meaning |
 |---|---|---|
-| Cells the beam passes through | $l \mathrel{+}= -0.25$ | **free** evidence |
-| Cell where the beam ends (hit) | $l \mathrel{+}= +0.85$ | **occupied** evidence |
+| Cells the beam passes through | $l \leftarrow l - 0.25$ | **free** evidence |
+| Cell where the beam ends (hit) | $l \leftarrow l + 0.85$ | **occupied** evidence |
 | Beam without a hit (≥ 8 m or +∞) | free up to 8 m, no occupied cell | open space |
 | NaN or shorter than `range_min` | ignored | invalid reading |
 | Never observed | untouched | **unknown** (−1) |
@@ -340,7 +340,7 @@ Paths below are under `src/ra4_mapping/ra4_mapping/`.
 **1. Heading from the quaternion** (`occupancy_mapper.py` 74–77, `grid_mapping.py` 209–210).
 
 ```math
-\psi = \operatorname{atan2}\big(2(q_w q_z + q_x q_y),\ 1 - 2(q_y^2 + q_z^2)\big)
+\psi = \mathrm{atan2}\big(2(q_w q_z + q_x q_y),\ 1 - 2(q_y^2 + q_z^2)\big)
 ```
 
 **2. Pose at the scan time** (`grid_mapping.py` 235–254). Scan and pose messages do not arrive
@@ -349,7 +349,7 @@ wrapped to (−180°, 180°]. Scans with no pose within 0.1 s are skipped.
 
 ```math
 w = \frac{t - t_0}{t_1 - t_0},\quad x = x_0 + w(x_1 - x_0),\quad y = y_0 + w(y_1 - y_0),\quad
-\psi = \psi_0 + w\,\operatorname{atan2}\big(\sin(\psi_1-\psi_0),\ \cos(\psi_1-\psi_0)\big)
+\psi = \psi_0 + w\,\mathrm{atan2}\big(\sin(\psi_1-\psi_0),\ \cos(\psi_1-\psi_0)\big)
 ```
 
 **3. Lidar pose in the map** (`grid_mapping.py` 201–206). The lidar sits 8 cm ahead of the robot
@@ -414,7 +414,7 @@ position and the tool axis $z_{\text{tool}}$:
 T = \mathrm{Trans}(0,0,h_0)R_z(q_1)\ \mathrm{Trans}(0,0,h_1)R_y(q_2)\ \mathrm{Trans}(0,0,l_2)R_y(q_3)\ \mathrm{Trans}(0,0,l_3)R_y(q_4)\ \mathrm{Trans}(0,0,l_4)
 ```
 
-**2. Sensor point** (`kinematics.py` 156–163): $p_s = p_{\text{tool0}} + 0.012\,z_{\text{tool}}$ (palm face).
+**2. Sensor point** (`kinematics.py` 156–163): $p_s = p_{\text{tool0}} + 0.012 \cdot z_{\text{tool}}$ (palm face).
 
 **3. Distance to a cylinder** (`src/ra4_thermal/ra4_thermal/thermal_core.py` 258–269):
 
@@ -425,7 +425,7 @@ d = \sqrt{d_r^2 + d_z^2}
 ```
 
 **4. Reading** (`thermal_core.py` 293–304): invalid if $d > 0.12$ m, otherwise
-$T = T_{\text{amb}} + (T_{\text{obj}} - T_{\text{amb}})\,e^{-d/\lambda} + \mathcal{N}(0, \sigma^2)$.
+$T = T_{\text{amb}} + (T_{\text{obj}} - T_{\text{amb}}) \cdot e^{-d/\lambda} + \mathcal{N}(0, \sigma^2)$.
 
 **5. Kalman filter** (`thermal_core.py` 322–331):
 
