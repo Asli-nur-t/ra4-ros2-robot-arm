@@ -198,7 +198,13 @@ Birim testleri: `colcon test --packages-select ra4_control && colcon test-result
 
 Kolun ucuna iki çeneli bir **kıskaç** ve avuç içine bir **sıcaklık sensörü** eklendi. Robotun
 önünde sıcaklıkları farklı nesneler, arkasında üç bırakma plakası (SOĞUK mavi, ILIK yeşil,
-SICAK turuncu) var. Robot her nesneye yaklaşır, sıcaklığını hisseder ve kademesine göre davranır:
+SICAK turuncu) var. Robot her nesneye yaklaşır, sıcaklığını hisseder ve kademesine göre davranır.
+
+![RA4 nesneleri sıcaklığa göre ayırıyor (5 kat hızlı)](docs/media/thermal_demo.gif)
+
+*Gazebo'da bir çalıştırma, 5 kat hızlı: çok sıcak ve çok soğuk nesnelerde refleks, diğerleri plakalarına taşınıyor.*
+
+Kademelere göre davranışlar:
 
 | Hissedilen | Kademe | Kol | Kıskaç |
 |---|---|---|---|
