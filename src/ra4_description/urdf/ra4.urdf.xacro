@@ -265,7 +265,10 @@
       <child link="finger_${side}_link"/>
       <origin xyz="0 ${s*piv_y} ${piv_z}" rpy="0 0 0"/>
       <axis xyz="${s} 0 0"/>
-      <limit lower="${gr['jaw_wide_open']}" upper="${gr['jaw_travel']}" effort="5.0" velocity="4.0"/>
+      <!-- Eklem siniri komut araligindan 0.1 rad genis: komutlar (r2c min/max) hicbir zaman
+           sert duraga dayanmaz. DART'ta hiz komutuyla surulen eklemi sinirina itmek cozucuyu
+           kararsizlastirip tum modeli (NaN) yok edebiliyor. -->
+      <limit lower="${gr['jaw_wide_open'] - 0.1}" upper="${gr['jaw_travel'] + 0.1}" effort="5.0" velocity="4.0"/>
       <dynamics damping="0.05" friction="0.0"/>
     </joint>
     <link name="finger_${side}_link">

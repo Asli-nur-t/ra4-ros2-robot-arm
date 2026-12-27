@@ -203,7 +203,13 @@ class ThermalReflex(Node):
     def _on_js(self, msg: JointState):
         index = {n: i for i, n in enumerate(msg.name)}
         if all(n in index for n in JOINT_NAMES) and len(msg.position) >= len(msg.name):
-            self.q = np.array([msg.position[index[n]] for n in JOINT_NAMES])
+            q = np.array([msg.position[index[n]] for n in JOINT_NAMES])
+            if not np.all(np.isfinite(q)):
+                self.get_logger().error(
+                    'Eklem acilari gecersiz (NaN/inf): Gazebo fizik motoru kararsizlasti. '
+                    'Simulasyonu kapatip yeniden baslatin (gzkill).', throttle_duration_sec=5.0)
+                return
+            self.q = q
 
     def _move_time(self, q_target) -> float:
         if self.q is None:

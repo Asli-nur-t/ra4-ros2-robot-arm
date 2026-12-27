@@ -34,9 +34,10 @@ OBJECT_SDF = (
     "<?xml version='1.0'?><sdf version='1.10'><model name='{name}'><static>{static}</static>"
     "<link name='link'>{gravity}<visual name='visual'><geometry><cylinder><radius>{r}</radius>"
     "<length>{h}</length></cylinder></geometry><material><ambient>0.42 0.42 0.45 1</ambient>"
-    "<diffuse>0.52 0.52 0.55 1</diffuse></material></visual><collision name='collision'>"
-    "<geometry><cylinder><radius>{r}</radius><length>{h}</length></cylinder></geometry>"
-    "</collision></link></model></sdf>")
+    "<diffuse>0.52 0.52 0.55 1</diffuse></material></visual></link></model></sdf>")
+# Nesnelerde carpisma geometrisi yok (bolge plakalari gibi): nesneler statik ve tasima kinematik
+# (object_carrier). Carpisma kalsaydi, hiz komutuyla surulen kol statik bir nesneye degdiginde
+# fizik cozucusu kararsizlasip kolu (NaN) yok edebiliyordu.
 
 ZONE_SDF = (
     "<?xml version='1.0'?><sdf version='1.10'><model name='{name}'><static>true</static>"
