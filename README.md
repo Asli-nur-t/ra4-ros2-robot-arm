@@ -140,7 +140,13 @@ ros2 run ra4_control sequence                      # home -> A -> B -> C -> home
 A two-jaw **gripper** and a **temperature sensor** in the palm were added to the arm. Objects at
 different temperatures stand in front of the robot; three drop-off plates (COLD blue, WARM green,
 HOT orange) are behind it. The robot approaches each object, senses its temperature and reacts
-according to how hot it *feels*:
+according to how hot it *feels*.
+
+![RA4 sorting objects by temperature in Gazebo (5× speed)](docs/media/thermal_demo.gif)
+
+*A run in Gazebo at 5× speed: reflexes on very hot and very cold objects, the rest carried to their plates.*
+
+Behaviour per level:
 
 | Felt temperature | Level | Arm | Gripper |
 |---|---|---|---|
