@@ -3,7 +3,7 @@
 <package format="3">
   <name>ra4_thermal</name>
   <version>0.1.0</version>
-  <description>RA4 tutucu kol icin sanal sicaklik sensoru (mesafeye bagli, Gauss gurultulu), 5 kademeli sicaklik refleksi durum makinesi, nesne tasima, sicaklik paneli ve deney degerlendirmesi (BLMU7619 final, Soru 1).</description>
+  <description>RA4 tutucu kol icin sanal sicaklik sensoru (mesafeye bagli, Gauss gurultulu), 5 kademeli sicaklik refleksi durum makinesi, nesne tasima, sicaklik paneli ve deney degerlendirmesi.</description>
   <maintainer email="aslinur@example.com">Aslinur Topcu</maintainer>
   <license>MIT</license>
 

@@ -1,4 +1,4 @@
-"""Soru 2: RA4 Rover ile bilinen pozla 2D doluluk izgarasi haritalama.
+"""Asama 3: RA4 Rover ile bilinen pozla 2D doluluk izgarasi haritalama.
 
 Baslatilanlar:
   1. Gazebo: odali/koridorlu daire (worlds/ra4_apartment.sdf; kendi tasarimimiz)

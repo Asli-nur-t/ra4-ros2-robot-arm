@@ -3,7 +3,7 @@
 <package format="3">
   <name>ra4_mapping</name>
   <version>0.1.0</version>
-  <description>RA4 Rover (diferansiyel surus, gurultusuz lazer) ile bilinen pozla log-odds doluluk izgarasi haritalama; odali/koridorlu daire dunyasi, harita kaydi, gercek haritayla karsilastirma ve parametre karsilastirmasi (BLMU7619 final, Soru 2).</description>
+  <description>RA4 Rover (diferansiyel surus, gurultusuz lazer) ile bilinen pozla log-odds doluluk izgarasi haritalama; odali/koridorlu daire dunyasi, harita kaydi, gercek haritayla karsilastirma ve parametre karsilastirmasi.</description>
   <maintainer email="aslinur@example.com">Aslinur Topcu</maintainer>
   <license>MIT</license>
 

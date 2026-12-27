@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  RA4 Rover: 2D haritalama icin diferansiyel surus robotu (BLMU7619 final, Soru 2).
+  RA4 Rover: 2D haritalama icin diferansiyel surus robotu (Asama 3).
     - iki tahrikli teker (surekli eklem) + onde ve arkada surtunmesiz sarhos teker (kure)
     - ustte 360 derece, GURULTUSUZ lazer tarayici (gpu_lidar, 1 derece, 0.12-8 m, 10 Hz)
     - Gazebo eklentileri: DiffDrive (/cmd_vel), OdometryPublisher (gercek konum,
@@ -127,7 +127,7 @@
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
   <gazebo reference="laser_link">
-    <!-- Gurultusuz lazer: <noise> bilerek yok (odev kosulu) -->
+    <!-- Gurultusuz lazer: <noise> bilerek yok (kesin olcumle haritalama) -->
     <sensor name="lidar" type="gpu_lidar">
       <always_on>true</always_on>
       <visualize>true</visualize>
@@ -180,7 +180,7 @@
       <child_frame_id>base_link</child_frame_id>
       <odom_publish_frequency>30</odom_publish_frequency>
     </plugin>
-    <!-- Gercek konum (odevde izinli: "bilinen poz"). Modelin dunya pozunu yayinlar;
+    <!-- Gercek konum ("bilinen poz" varsayimi). Modelin dunya pozunu yayinlar;
          dunya cercevesi = harita cercevesi (map). -->
     <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
       <odom_frame>map</odom_frame>

@@ -1,4 +1,4 @@
-"""Soru 1 deneyi: birden cok yerlesimi (seed) art arda calistirir ve ozetler.
+"""Sicaklik refleksi deneyi: birden cok yerlesimi (seed) art arda calistirir ve ozetler.
 
   ros2 run ra4_thermal thermal_experiments                  # seed 1..5
   ros2 run ra4_thermal thermal_experiments --seeds 1 2 3 4 5 6 7

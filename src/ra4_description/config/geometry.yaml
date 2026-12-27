@@ -36,7 +36,7 @@ joints:          # aktif eklem limitleri
   joint3: {lower: -2.30, upper: 2.30, effort: 40.0, velocity: 1.5}
   joint4: {lower: -2.00, upper: 2.00, effort: 15.0, velocity: 2.0}
 
-gripper:         # kiskac (final projesi), tool0'a sabit avuc + iki mafsalli cene
+gripper:         # kiskac (Asama 2), tool0'a sabit avuc + iki mafsalli cene
   palm_length: 0.012      # tool0 -> avuc yuzu (arac ekseni boyunca); sicaklik sensoru burada
   palm_width: 0.084       # cenelerin acildigi eksen boyunca
   palm_depth: 0.03

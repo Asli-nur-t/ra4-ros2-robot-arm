@@ -68,7 +68,7 @@ def test_invalid_joints_rejected(geom, q):
         validate_joints(q, geom)
 
 
-# ------------------------------------------------------------ ters kinematik (final)
+# ------------------------------------------------------------ ters kinematik (Asama 2)
 def test_ik_roundtrip_tool_down(geom):
     from ra4_control.kinematics import inverse_kinematics
     rng = np.random.default_rng(7)

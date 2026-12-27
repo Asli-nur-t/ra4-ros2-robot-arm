@@ -1,5 +1,5 @@
-# RA4 haritalama dunyasi: odali ve koridorlu daire (BLMU7619 final, Soru 2).
-# Kaynak: bu dersin projesi icin kendimiz tasarladik. Gazebo dunyasi (ra4_apartment.sdf) ve
+# RA4 haritalama dunyasi: odali ve koridorlu daire (Asama 3).
+# Kaynak: bu proje icin kendimiz tasarladik. Gazebo dunyasi (ra4_apartment.sdf) ve
 # gercek (ground-truth) harita (maps/ground_truth.*) bu tek dosyadan uretilir:
 #   ros2 run ra4_mapping make_world
 #

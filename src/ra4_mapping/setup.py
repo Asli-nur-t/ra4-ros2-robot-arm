@@ -23,7 +23,7 @@ setup(
     zip_safe=True,
     maintainer='Aslinur Topcu',
     maintainer_email='aslinur@example.com',
-    description='RA4 Rover ile bilinen pozla log-odds doluluk izgarasi haritalama (BLMU7619 final, Soru 2)',
+    description='RA4 Rover ile bilinen pozla log-odds doluluk izgarasi haritalama',
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={

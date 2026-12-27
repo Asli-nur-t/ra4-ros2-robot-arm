@@ -70,10 +70,10 @@ def world_sdf(lay: Layout) -> str:
     nl = '\n'
     return f'''<?xml version="1.0"?>
 <!--
-  RA4 haritalama dunyasi "{lay.name}" (BLMU7619 final, Soru 2).
+  RA4 haritalama dunyasi "{lay.name}" (Asama 3).
   BU DOSYA URETILMISTIR: worlds/apartment.layout.yaml'i degistirip
   "ros2 run ra4_mapping make_world" ile yeniden uretin.
-  Kaynak: ders projesi icin kendi tasarimimiz; odali ve koridorlu 12 m x 8 m daire.
+  Kaynak: bu proje icin kendi tasarimimiz; odali ve koridorlu 12 m x 8 m daire.
   Statik dunya: tum duvar ve mobilyalar static. Golgeler yazilimsal render yukunu azaltmak
   icin kapali. gpu_lidar icin Sensors sistemi (ogre2) gerekli.
 -->

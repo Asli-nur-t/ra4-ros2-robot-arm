@@ -182,7 +182,7 @@ def generate_scene(seed: int, counts: Optional[dict] = None, ambient: float = 22
     """Rastgele (ama seed ile tekrarlanabilir) bir senaryo uretir.
 
     counts: kademe basina nesne sayisi; varsayilan 2 cok soguk, 1 soguk, 2 ilik, 1 sicak,
-            2 cok sicak (odevin "en az 2 fazla sicak, 2 fazla soguk, 2 ilik" sarti + birer
+            2 cok sicak (senaryo kosulu: en az 2 fazla sicak, 2 fazla soguk, 2 ilik; + birer
             tutulabilir soguk/sicak).
     Nesneler robotun onundeki yarim halkaya (|aci| <= az_max_deg, r_min..r_max),
     birbirinden en az min_separation uzakliga konur; arkadaki bolge plakalarina girmezler.

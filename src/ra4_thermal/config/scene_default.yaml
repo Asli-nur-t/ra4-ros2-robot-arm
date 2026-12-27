@@ -2,7 +2,7 @@
 # Konumlar dunya (= base_link) cercevesinde, metre. Sicakliklar Celsius.
 # label: degerlendirme icin gercek kademe (very_cold, cold, warm, hot, very_hot).
 # Karar node'u bu alani ve sicakligi OKUMAZ; yalnizca nesnelerin konumlarini kullanir.
-# Odev sarti: en az 2 fazla sicak (very_hot), 2 fazla soguk (very_cold), 2 ilik (warm).
+# Senaryo kosulu: en az 2 fazla sicak (very_hot), 2 fazla soguk (very_cold), 2 ilik (warm).
 name: scene_default
 ambient_temperature: 22.0
 objects:

@@ -164,7 +164,7 @@ def tool_point(q: Sequence[float], geom: Geometry, offset: float = 0.0) -> np.nd
 
 def inverse_kinematics(x: float, y: float, z: float, phi: float, geom: Geometry,
                        prefer_positive_elbow: bool = True, tool_offset: float = 0.0) -> np.ndarray:
-    """Ters kinematik (vize sonrasi eklendi).
+    """Ters kinematik (Asama 2'de eklendi).
 
     Hedef: arac noktasi (x, y, z) ve arac acisi phi = q2 + q3 + q4
     (kol duzleminde +z ekseninden olculur; phi = pi -> arac dik asagi bakar).

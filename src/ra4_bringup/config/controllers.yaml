@@ -35,7 +35,7 @@ arm_controller:
       stopped_velocity_tolerance: 0.02
       goal_time: 0.0
 
-# Kiskac (final projesi): iki cene, radyan (0 = normal acik, -0.45 ardina kadar acik,
+# Kiskac (Asama 2): iki cene, radyan (0 = normal acik, -0.45 ardina kadar acik,
 # 0.8 yumruk). Komut: /gripper_controller/commands (std_msgs/msg/Float64MultiArray), [sol, sag]
 gripper_controller:
   ros__parameters:

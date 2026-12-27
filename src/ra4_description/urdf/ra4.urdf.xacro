@@ -40,7 +40,7 @@
   <xacro:property name="w4" value="${g['wrist']['width']}"/>
   <xacro:property name="m4" value="${g['wrist']['mass']}"/>
 
-  <!-- Tutucu (final projesi) -->
+  <!-- Tutucu (Asama 2) -->
   <xacro:property name="gr" value="${g['gripper']}"/>
   <xacro:property name="palm_l" value="${gr['palm_length']}"/>
   <xacro:property name="jaw_t" value="${gr['jaw_thickness']}"/>
@@ -199,7 +199,7 @@
     <xacro:tiny_inertial/>
   </link>
 
-  <!-- ===================== Kiskac (final projesi) ===================== -->
+  <!-- ======================== Kiskac (Asama 2) ======================== -->
   <!-- Avuc tool0'a sabittir ve arac ekseni (+z) boyunca palm_l kadar uzanir. Avucun iki
        kenarinda mafsal (knuckle) vardir; her cene kendi mafsali etrafinda doner ve iceri
        kapanir (0 = tam acik, pozitif = kapanma). Cene: mafsal -> dirsek -> uc -> iceri kivrik
@@ -296,7 +296,7 @@
   <xacro:jaw side="left" s="1"/>
   <xacro:jaw side="right" s="-1"/>
 
-  <!-- Sicaklik sensoru (final projesi): avucun ic yuzunde, cenelerin arasinda.
+  <!-- Sicaklik sensoru (Asama 2): avucun ic yuzunde, cenelerin arasinda.
        Sanal sensor node'u (ra4_thermal/virtual_thermo_sensor) olcumu bu frame ile yayinlar;
        olcum noktasi tool0 + palm_l (arac ekseni boyunca). -->
   <joint name="thermo_sensor_joint" type="fixed">

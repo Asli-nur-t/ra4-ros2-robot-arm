@@ -1,4 +1,4 @@
-"""Soru 1: RA4 tutucu kol + sanal sicaklik sensoru + karar mekanizmasi + degerlendirici.
+"""Asama 2: RA4 tutucu kol + sanal sicaklik sensoru + karar mekanizmasi + degerlendirici.
 
 Baslatilanlar:
   1. RA4 simulasyonu (ra4_bringup/sim.launch.py; kol + tutucu kontrolculeri)

@@ -1,4 +1,4 @@
-# RA4 Rover: haritalama icin diferansiyel surus robotu (BLMU7619 final, Soru 2).
+# RA4 Rover: haritalama icin diferansiyel surus robotu (Asama 3).
 # Bu dosya hem URDF'i (urdf/ra4_rover.urdf.xacro) hem de haritalama dugumunun lazer
 # konumunu belirler: tek kaynak. Olculer metre, kutle kg.
 # base_link teker ekseninin ortasindadir (yerden wheel.radius yukarida).
